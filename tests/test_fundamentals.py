@@ -116,7 +116,8 @@ def test_shares_for_valuation_prefers_fresh_and_adjusts_for_splits():
         {"concept": "WeightedAverageNumberOfDilutedSharesOutstanding", "unit": "shares", "period_end": date(2013, 12, 31), "filed": date(2014, 2, 14), "value": 121.5e6},
     ])
     # 10:1 split on 2014-01-22: raw close / adjusted close ratio drops 10x
-    px = pl.DataFrame({"px_date": [date(2013, 12, 31), date(2014, 3, 31)], "close": [760.0, 76.0], "adj_close": [70.0, 70.5]})
+    px = pl.DataFrame({"px_date": [date(2013, 12, 31), date(2014, 2, 14), date(2014, 3, 31)], "close": [760.0, 75.0, 76.0],
+                       "adj_close": [70.0, 69.8, 70.5]})
     # FY2013 count filed 2014-02-14, after the split: already post-split, must NOT be scaled again
     out = shares_for_valuation(f, date(2014, 4, 1), px)
     assert out["source"] == "diluted_weighted" and out["split_factor"] == 1.0
