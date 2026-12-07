@@ -84,7 +84,55 @@ def annual_statements(facts: pl.DataFrame, as_of: date | None = None) -> pl.Data
         pl.when(pl.col("gross_profit__concept").is_null() & pl.col("revenue").is_not_null() & pl.col("cost_of_revenue").is_not_null())
         .then(pl.lit("derived:revenue-cost_of_revenue")).otherwise(pl.col("gross_profit__concept")).alias("gross_profit__concept"),
     )
-    return df.sort("period_end")
+    # EBIT fallback for filers that do not tag OperatingIncomeLoss (e.g. JNJ): pretax income + interest expense
+    df = df.with_columns(
+        pl.when(pl.col("operating_income").is_null() & pl.col("pretax_income").is_not_null())
+        .then(pl.col("pretax_income") + pl.col("interest_expense").fill_null(0.0)).otherwise(pl.col("operating_income"))
+        .alias("operating_income"),
+        pl.when(pl.col("operating_income__concept").is_null() & pl.col("pretax_income").is_not_null())
+        .then(pl.lit("derived:pretax_income+interest_expense")).otherwise(pl.col("operating_income__concept"))
+        .alias("operating_income__concept"),
+    )
+    return split_adjust(df.sort("period_end"))
+
+
+SPLIT_RATIOS = [2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 25, 30, 40, 50]
+
+
+def detect_split(prev_shares: float | None, cur_shares: float | None, tol: float = 0.04) -> float | None:
+    """Return the split factor if the year-over-year share change matches a common forward split ratio."""
+    if not prev_shares or not cur_shares or prev_shares <= 0:
+        return None
+    r = cur_shares / prev_shares
+    for f in SPLIT_RATIOS:
+        if abs(r / f - 1) <= tol:
+            return float(f)
+    return None
+
+
+def split_adjust(st: pl.DataFrame) -> pl.DataFrame:
+    """Restate older per-share data for forward splits detected in the diluted share count.
+
+    Later 10-Ks restate only recent comparatives, so a split shows up as a jump between the oldest
+    restated year and the year before. Adjusted rows get `split_factor` != 1 (DERIVED, heuristic)."""
+    if st.is_empty() or "shares_diluted" not in st.columns:
+        return st
+    rows = st.to_dicts()
+    factors = [1.0] * len(rows)
+    for i in range(len(rows) - 1, 0, -1):
+        f = detect_split(rows[i - 1].get("shares_diluted"), rows[i].get("shares_diluted"))
+        if f:
+            for j in range(i):
+                factors[j] *= f
+    for r, f in zip(rows, factors):
+        r["split_factor"] = f
+        if f != 1.0:
+            for k in ("shares_diluted", "shares_outstanding"):
+                if r.get(k) is not None:
+                    r[k] = r[k] * f
+            if r.get("eps_diluted") is not None:
+                r["eps_diluted"] = r["eps_diluted"] / f
+    return pl.DataFrame(rows, schema=st.schema | {"split_factor": pl.Float64})
 
 
 def latest_shares_outstanding(facts: pl.DataFrame, as_of: date | None = None) -> tuple[float | None, date | None]:

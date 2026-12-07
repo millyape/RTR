@@ -33,3 +33,15 @@ screener (30+ filters, large caps), news from 9+ wires, macro for 217 countries,
 Because its fundamentals come from SEC filings, RTR uses SEC as primary and Fluere as cross-check plus a source
 for things RTR lacks for free (analyst estimates/revisions, news). Each item must be verified in a supervised
 browser session before it is used.
+
+## 2026-12-07: Capital Fluere analyst consensus captured
+
+- Read-only capture of the Forecast (consensus revenue/EPS/EBITDA by fiscal year, CAGRs) and Analyst
+  Ratings (1y target mean/min/max, analyst count, label) panels for MSFT, AAPL, GOOGL, NVDA, MCO, KO,
+  CAT, XOM, JNJ, JPM. Stored verbatim in `captures/fluere/2026-12-07.json`; load with
+  `rtr ingest-fluere captures/fluere/2026-12-07.json`.
+- The per-grade rating split was not captured reliably and is left out rather than guessed.
+- Reports now compare four growth views: historical CAGR, RTR model base, consensus CAGR and the
+  price-implied growth, plus a DCF value at consensus growth with every other assumption unchanged.
+- Fixes in the same change: stock-split adjustment of shares/EPS (NVDA "+867% dilution" flag) and an
+  EBIT fallback from pre-tax income + interest (JNJ).

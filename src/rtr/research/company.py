@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import statistics
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 
 import numpy as np
@@ -70,7 +70,8 @@ def base_assumptions(st_rows: list[dict], risk_free: float, beta: float | None, 
 
 def analyze_company(facts: pl.DataFrame, *, as_of: date, sic: int | None, price: float | None,
                     price_date: date | None, risk_free: float | None, beta: float | None = None,
-                    name: str = "", ticker: str = "", mc_draws: int = 10_000) -> dict:
+                    name: str = "", ticker: str = "", mc_draws: int = 10_000,
+                    consensus_growth: float | None = None) -> dict:
     st = annual_statements(facts, as_of=as_of)
     issues = check_statements(st, as_of)
     res: dict = {"ticker": ticker, "name": name, "as_of": as_of.isoformat(), "sic": sic,
@@ -119,6 +120,11 @@ def analyze_company(facts: pl.DataFrame, *, as_of: date, sic: int | None, price:
                    "assumptions": a, "net_debt": net_debt, "ev": ev["ev"], "terminal_share": ev["terminal_share"],
                    "scenarios": sc, "monte_carlo": {k: v for k, v in mc.items() if k != "_values"},
                    "sensitivity": dcf.sensitivity(base, cs)}
+            if consensus_growth is not None:
+                # Same margin, WACC and terminal assumptions; only years 1-5 growth swapped for the
+                # captured analyst consensus revenue CAGR. ESTIMATE.
+                cg = min(max(consensus_growth, -0.5), 1.0)
+                val["value_at_consensus_growth"] = dcf.value_per_share(replace(base, growth=cg), cs)
             if price:
                 b = sc["base"]["value_per_share"]
                 val["margin_of_safety"] = 1 - price / b if b > 0 else None

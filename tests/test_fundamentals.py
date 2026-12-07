@@ -68,3 +68,25 @@ def test_quality_checks():
     broken = st.with_columns(pl.lit(9999.0).alias("liabilities_and_equity"))
     assert any(i.check == "identity" and i.severity == "error" for i in check_statements(broken, date(2025, 3, 1)))
     assert check_statements(pl.DataFrame(), date(2025, 1, 1))[0].severity == "error"
+
+
+def test_split_detection_and_adjustment():
+    from rtr.fundamentals.normalize import detect_split, split_adjust
+    assert detect_split(2500.0, 25000.0) == 10.0 and detect_split(100.0, 103.0) is None
+    st = pl.DataFrame({"period_end": [date(2022, 1, 1), date(2023, 1, 1), date(2024, 1, 1)],
+                       "shares_diluted": [2500.0, 24900.0, 24800.0], "shares_outstanding": [2480.0, None, None],
+                       "eps_diluted": [10.0, 1.2, 1.3]})
+    a = split_adjust(st)
+    assert a["shares_diluted"].to_list() == [25000.0, 24900.0, 24800.0]
+    assert a["eps_diluted"][0] == pytest.approx(1.0) and a["split_factor"].to_list() == [10.0, 1.0, 1.0]
+
+
+def test_operating_income_derived_when_untagged():
+    import json
+    from conftest import build_facts
+    js = build_facts()
+    del js["facts"]["us-gaap"]["OperatingIncomeLoss"]
+    st = annual_statements(parse_company_facts(js, "s"))
+    r = st.row(-1, named=True)
+    assert r["operating_income__concept"] == "derived:pretax_income+interest_expense"
+    assert r["operating_income"] == pytest.approx(1464.1 * 0.2 - 10 + 10)

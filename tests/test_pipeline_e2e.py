@@ -102,3 +102,26 @@ def test_api_read_only(rtr):
     json.dumps(a)  # serialisable
     assert c.get("/company/NOPE/analysis").status_code == 404
     assert c.post("/company/TST/analysis").status_code == 405
+
+
+def test_fluere_consensus_flows_into_report(rtr, tmp_path):
+    rtr.sync_universe(); rtr.sync_company("TST"); rtr.sync_macro()
+    rtr.sync_prices("SPY", "stooq"); rtr.sync_prices("TST", "stooq")
+    cap = {"source": "capital_fluere:browser_capture", "page_url": "https://capitalfluere.com/fluere-dashboard",
+           "captured_at": "2025-03-04T12:00:00+00:00",
+           "tickers": {"TST": {"forecast": {"revenue_cagr": "+6.0%", "eps_cagr": "+9.0%", "window": "FY25-FY29",
+                                            "rows": [{"period": "FY 2025", "revenue": "1.10B +5.0%", "eps": "2.10 +4.0%", "ebitda": "-"}]},
+                               "ratings": {"n_analysts": 12, "mean_target": "30.00", "min_target": "20.00",
+                                           "max_target": "40.00", "consensus": "BUY", "as_of": "2025-03-01"}}}}
+    f = tmp_path / "cap.json"; f.write_text(json.dumps(cap))
+    assert rtr.ingest_fluere(f) > 5
+    assert rtr.ingest_fluere(f) > 5            # idempotent: INSERT OR IGNORE
+    res = rtr.analyze("TST", as_of=date(2025, 3, 5))
+    c = res["consensus"]
+    assert c["revenue_cagr"] == pytest.approx(0.06) and c["mean_target"] == 30.0 and c["n_analysts"] == 12
+    assert c["value_at_consensus_growth"] is not None and c["reading"] is not None or c["implied_growth"] is None
+    rep = open(res["report_path"]).read()
+    assert "## Analyst consensus vs model vs market" in rep and "Capital Fluere" in rep
+    assert "NOT AVAILABLE" not in rep.split("## Analyst consensus")[1].split("##")[0]
+    # a capture made after as_of must not leak into a point-in-time analysis
+    assert rtr.analyze("TST", as_of=date(2025, 3, 3), write=False)["consensus"] is None

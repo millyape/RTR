@@ -79,3 +79,54 @@ def cross_check(fluere_value: float, primary_value: float, tolerance: float = 0.
         return {"agrees": fluere_value == 0, "rel_diff": None}
     d = abs(fluere_value - primary_value) / abs(primary_value)
     return {"agrees": d <= tolerance, "rel_diff": d}
+
+
+def load_capture_file(path) -> list[Capture]:
+    """Turn a saved Fluere capture file (captures/fluere/*.json) into one Capture per ticker."""
+    from pathlib import Path
+    d = json.loads(Path(path).read_text())
+    at = datetime.fromisoformat(d["captured_at"])
+    caps = []
+    for t, x in d["tickers"].items():
+        f, r = x.get("forecast") or {}, x.get("ratings") or {}
+        fields: dict[str, str] = {}
+        if f:
+            fields["forecast.revenue_cagr"] = f["revenue_cagr"]
+            fields["forecast.eps_cagr"] = f["eps_cagr"]
+            fields["forecast.window"] = f["window"]
+            for row in f.get("rows", []):
+                per = row["period"].replace(" ", "")
+                for k in ("revenue", "eps", "ebitda"):
+                    v = (row.get(k) or "").split(" ")[0]
+                    if v and v not in ("-", "–"):
+                        fields[f"forecast.{per}.{k}"] = v
+        for k in ("n_analysts", "mean_target", "min_target", "max_target", "price_shown", "consensus", "as_of"):
+            if k in r:
+                fields[f"ratings.{k}"] = str(r[k])
+        caps.append(Capture(ticker=t, page_url=d["page_url"], page_title="Capital Fluere dashboard",
+                            captured_at=at, fields=fields,
+                            excerpts={k: json.dumps(x)[:1000] for k in fields if k.endswith("_cagr") or k.startswith("ratings.mean")}))
+    return caps
+
+
+def consensus_for(wh: Warehouse, ticker: str, as_of=None) -> dict | None:
+    """Latest captured Fluere consensus for a ticker (captured on or before as_of). None if never captured."""
+    wh.con.execute(DDL)
+    q = "SELECT field, value, text_value, CAST(captured_at AS VARCHAR) AS at FROM fluere_observations WHERE ticker = ?"
+    params: list = [ticker.upper()]
+    if as_of is not None:
+        q += " AND CAST(captured_at AS DATE) <= ?"
+        params.append(as_of)
+    rows = wh.con.execute(q + " ORDER BY captured_at", params).fetchall()
+    if not rows:
+        return None
+    latest = rows[-1][3]
+    cur = {f: (v, tv) for f, v, tv, at in rows if at == latest}
+    num = lambda k: cur[k][0] if k in cur else None  # noqa: E731
+    txt = lambda k: cur[k][1] if k in cur else None  # noqa: E731
+    return {"captured_at": latest, "source": "capital_fluere:browser_capture",
+            "revenue_cagr": num("forecast.revenue_cagr"), "eps_cagr": num("forecast.eps_cagr"),
+            "window": txt("forecast.window"), "n_analysts": num("ratings.n_analysts"),
+            "mean_target": num("ratings.mean_target"), "min_target": num("ratings.min_target"),
+            "max_target": num("ratings.max_target"), "consensus_label": txt("ratings.consensus"),
+            "ratings_as_of": txt("ratings.as_of")}

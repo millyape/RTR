@@ -28,6 +28,31 @@ def _f(x, pct=False, d=2):
     return f"{x:,.{d}f}"
 
 
+def _consensus_section(res: dict) -> list[str]:
+    c = res.get("consensus")
+    L = ["", "## Analyst consensus vs model vs market"]
+    if not c:
+        return L + ["Analyst consensus: NOT AVAILABLE (no Capital Fluere capture for this ticker; not fabricated)"]
+    L += [f"Source: Capital Fluere, browser capture {c['captured_at']} (secondary source). Window {c.get('window') or 'n/a'}.", "",
+          "| growth view (revenue, yrs 1-5) | value |", "|---|---:|",
+          f"| historical CAGR (SEC) | {_f(c.get('historical_revenue_cagr'), True)} |",
+          f"| RTR model base (ESTIMATE) | {_f(c.get('model_growth'), True)} |",
+          f"| analyst consensus CAGR | {_f(c.get('revenue_cagr'), True)} |",
+          f"| implied by current price (ESTIMATE) | {_f(c.get('implied_growth'), True)} |", ""]
+    if c.get("reading"):
+        L.append(f"- Reading: {c['reading']} (gap {_f(c['implied_minus_consensus'], True)})")
+    if c.get("eps_cagr") is not None:
+        L.append(f"- Consensus EPS CAGR: {_f(c['eps_cagr'], True)}")
+    if c.get("value_at_consensus_growth") is not None:
+        L.append(f"- DCF value at consensus growth, other assumptions unchanged (ESTIMATE): "
+                 f"{_f(c['value_at_consensus_growth'])} ({_f(c.get('upside_at_consensus_growth'), True)} vs price)")
+    if c.get("mean_target") is not None:
+        L.append(f"- 1y price targets: mean {_f(c['mean_target'])} (min {_f(c.get('min_target'))}, max {_f(c.get('max_target'))}, "
+                 f"{int(c['n_analysts']) if c.get('n_analysts') else '?'} analysts, {c.get('consensus_label') or 'n/a'}, "
+                 f"as of {c.get('ratings_as_of') or 'n/a'}); mean vs price {_f(c.get('target_upside'), True)}")
+    return L
+
+
 def render(res: dict, sources: list[str]) -> str:
     L = []
     t = res.get("ticker") or "?"
@@ -93,12 +118,12 @@ def render(res: dict, sources: list[str]) -> str:
             L += ["", "## Reverse valuation / market-implied expectations (ESTIMATE)",
                   f"- Implied revenue growth yrs 1-5: {_f(r['implied_growth'], True) if r['implied_growth'] is not None else r['bound']} "
                   f"vs historical CAGR {_f(r['historical_revenue_cagr'], True)} ({r['note']})",
-                  f"- Implied steady-state FCFF margin at base growth: {_f(r['implied_fcff_margin'], True)}",
-                  "- Analyst consensus: NOT AVAILABLE (no free authorized consensus source integrated; not fabricated)"]
+                  f"- Implied steady-state FCFF margin at base growth: {_f(r['implied_fcff_margin'], True)}"]
         else:
             L.append(v.get("price_note", ""))
     else:
         L += [f"Method: {v['method']}", f"- Base value / share: {_f(v['base'])}"]
+    L += _consensus_section(res)
     L += ["", "## Not researched in this build"] + [f"- {s}: NOT RESEARCHED" for s in NOT_YET]
     L += ["", "## Research confidence", "Low: quantitative screen only; qualitative research, catalysts and "
           "independent validation are not implemented yet.", "", "## Sources"] + [f"- {s}" for s in sources]

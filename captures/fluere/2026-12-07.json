@@ -1,0 +1,545 @@
+{
+ "source": "capital_fluere:browser_capture",
+ "page_url": "https://capitalfluere.com/fluere-dashboard",
+ "captured_at": "2026-12-07T16:00:00+00:00", "captured_at_note": "approximate, within 15 minutes",
+ "method": "Read-only DOM text capture from the user's logged-in Fluere session (built-in browser). Only the panel ticker was switched; panels restored afterwards.",
+ "notes": [
+  "Forecast panel = analyst consensus, annual; window as shown by Fluere (fiscal years).",
+  "Analyst Ratings: count, mean/min/max 1y target, consensus label and Fluere's displayed price. The per-grade rating split was NOT captured reliably and is omitted.",
+  "Ratings as-of date shown by Fluere: 2026-12-01."
+ ],
+ "tickers": {
+  "MSFT": {
+   "forecast": {
+    "revenue_cagr": "+15.6%",
+    "eps_cagr": "+21.5%",
+    "window": "FY27-FY32",
+    "rows": [
+     {
+      "period": "FY 2027",
+      "revenue": "404.02B +20.2%",
+      "eps": "20.46 +19.4%",
+      "ebitda": "248.83B +23.4%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "487.26B +20.6%",
+      "eps": "24.45 +19.5%",
+      "ebitda": "308.57B +24.0%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "594.86B +22.1%",
+      "eps": "30.01 +22.7%",
+      "ebitda": "387.56B +25.6%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "682.01B +14.6%",
+      "eps": "36.84 +22.8%",
+      "ebitda": "442.99B +14.3%"
+     },
+     {
+      "period": "FY 2031",
+      "revenue": "813.01B +19.2%",
+      "eps": "44.61 +21.1%",
+      "ebitda": "458.96B +3.6%"
+     },
+     {
+      "period": "FY 2032",
+      "revenue": "835.73B +2.8%",
+      "eps": "-",
+      "ebitda": "532.11B +15.9%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 64,
+    "price_shown": "453.77",
+    "mean_target": "643.03",
+    "min_target": "444.40",
+    "max_target": "913.50",
+    "upside_shown": "+41.7%",
+    "consensus": "STRONG BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "AAPL": {
+   "forecast": {
+    "revenue_cagr": "+8.3%",
+    "eps_cagr": "+11.4%",
+    "window": "FY26-FY31",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "487.50B +15.2%",
+      "eps": "9.02 +19.8%",
+      "ebitda": "173.79B +18.4%"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "538.57B +10.5%",
+      "eps": "9.62 +6.6%",
+      "ebitda": "182.30B +4.9%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "577.92B +7.3%",
+      "eps": "10.73 +11.5%",
+      "ebitda": "197.69B +8.4%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "609.41B +5.4%",
+      "eps": "11.88 +10.7%",
+      "ebitda": "217.92B +10.2%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "682.40B +12.0%",
+      "eps": "13.94 +17.4%",
+      "ebitda": "234.44B +7.6%"
+     },
+     {
+      "period": "FY 2031",
+      "revenue": "725.11B +6.3%",
+      "eps": "15.49 +11.1%",
+      "ebitda": "250.21B +6.7%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 51,
+    "price_shown": "347.51",
+    "mean_target": "352.14",
+    "min_target": "252.50",
+    "max_target": "446.25",
+    "upside_shown": "+1.3%",
+    "consensus": "BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "GOOGL": {
+   "forecast": {
+    "revenue_cagr": "+17.3%",
+    "eps_cagr": "+8.1%",
+    "window": "FY26-FY31",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "514.54B +24.8%",
+      "eps": "20.19 +84.5%",
+      "ebitda": "237.60B +30.7%"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "655.83B +27.5%",
+      "eps": "15.33 -24.0%",
+      "ebitda": "314.91B +32.5%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "813.21B +24.0%",
+      "eps": "18.84 +22.9%",
+      "ebitda": "409.82B +30.1%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "944.59B +16.2%",
+      "eps": "22.27 +18.2%",
+      "ebitda": "507.74B +23.9%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "1.06T +12.6%",
+      "eps": "25.48 +14.4%",
+      "ebitda": "600.63B +18.3%"
+     },
+     {
+      "period": "FY 2031",
+      "revenue": "1.14T +7.5%",
+      "eps": "29.74 +16.7%",
+      "ebitda": "645.58B +7.5%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 68,
+    "price_shown": "289.41",
+    "mean_target": "400.28",
+    "min_target": "303.00",
+    "max_target": "525.00",
+    "upside_shown": "+38.3%",
+    "consensus": "STRONG BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "NVDA": {
+   "forecast": {
+    "revenue_cagr": "+20.3%",
+    "eps_cagr": "+21.2%",
+    "window": "FY27-FY32",
+    "rows": [
+     {
+      "period": "FY 2027",
+      "revenue": "432.61B +98.8%",
+      "eps": "9.84 +105.9%",
+      "ebitda": "287.36B +106.8%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "736.05B +70.1%",
+      "eps": "17.11 +74.0%",
+      "ebitda": "499.39B +73.8%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "949.13B +28.9%",
+      "eps": "22.22 +29.8%",
+      "ebitda": "627.36B +25.6%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "1.09T +14.8%",
+      "eps": "25.29 +13.8%",
+      "ebitda": "-"
+     },
+     {
+      "period": "FY 2031",
+      "revenue": "1.19T +9.3%",
+      "eps": "27.38 +8.2%",
+      "ebitda": "-"
+     },
+     {
+      "period": "FY 2032",
+      "revenue": "1.09T -8.4%",
+      "eps": "25.70 -6.1%",
+      "ebitda": "-"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 71,
+    "price_shown": "131.62",
+    "mean_target": "242.06",
+    "min_target": "100.56",
+    "max_target": "446.25",
+    "upside_shown": "+83.9%",
+    "consensus": "STRONG BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "KO": {
+   "forecast": {
+    "revenue_cagr": "+3.3%",
+    "eps_cagr": "+6.2%",
+    "window": "FY26-FY31",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "51.92B +4.4%",
+      "eps": "3.45 +12.0%",
+      "ebitda": "17.93B +7.8%"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "50.45B -2.8%",
+      "eps": "3.64 +5.5%",
+      "ebitda": "18.76B +4.7%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "53.03B +5.1%",
+      "eps": "3.92 +7.6%",
+      "ebitda": "19.98B +6.5%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "55.63B +4.9%",
+      "eps": "4.18 +6.7%",
+      "ebitda": "22.09B +10.6%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "57.93B +4.1%",
+      "eps": "4.47 +7.0%",
+      "ebitda": "23.39B +5.9%"
+     },
+     {
+      "period": "FY 2031",
+      "revenue": "61.15B +5.6%",
+      "eps": "4.66 +4.3%",
+      "ebitda": "23.36B -0.2%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 36,
+    "price_shown": "96.35",
+    "mean_target": "101.43",
+    "min_target": "82.36",
+    "max_target": "117.60",
+    "upside_shown": "+5.3%",
+    "consensus": "STRONG BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "CAT": {
+   "forecast": {
+    "revenue_cagr": "+9.1%",
+    "eps_cagr": "+17.2%",
+    "window": "FY26-FY30",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "80.17B +20.0%",
+      "eps": "27.66 +46.2%",
+      "ebitda": "17.77B +31.0%"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "89.38B +11.5%",
+      "eps": "32.68 +18.2%",
+      "ebitda": "20.76B +16.8%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "98.85B +10.6%",
+      "eps": "39.25 +20.1%",
+      "ebitda": "23.69B +14.1%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "106.95B +8.2%",
+      "eps": "46.70 +19.0%",
+      "ebitda": "30.52B +28.8%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "113.39B +6.0%",
+      "eps": "52.10 +11.6%",
+      "ebitda": "34.15B +11.9%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 34,
+    "price_shown": "565.59",
+    "mean_target": "812.04",
+    "min_target": "580.75",
+    "max_target": "1,078.35",
+    "upside_shown": "+43.6%",
+    "consensus": "BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "XOM": {
+   "forecast": {
+    "revenue_cagr": "-2.1%",
+    "eps_cagr": "-8.4%",
+    "window": "FY26-FY30",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "440.63B +32.1%",
+      "eps": "13.82 +96.2%",
+      "ebitda": "102.77B +47.0%"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "440.79B +0.0%",
+      "eps": "12.61 -8.7%",
+      "ebitda": "98.87B -3.8%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "416.21B -5.6%",
+      "eps": "10.43 -17.3%",
+      "ebitda": "87.32B -11.7%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "401.18B -3.6%",
+      "eps": "9.54 -8.6%",
+      "ebitda": "74.11B -15.1%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "405.11B +1.0%",
+      "eps": "9.73 +2.0%",
+      "ebitda": "76.15B +2.8%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 32,
+    "price_shown": "163.31",
+    "mean_target": "187.83",
+    "min_target": "163.62",
+    "max_target": "223.65",
+    "upside_shown": "+15.0%",
+    "consensus": "BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "JNJ": {
+   "forecast": {
+    "revenue_cagr": "+6.8%",
+    "eps_cagr": "+11.2%",
+    "window": "FY26-FY31",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "102.21B +7.9%",
+      "eps": "11.23 +3.2%",
+      "ebitda": "37.22B +4.0%"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "108.58B +6.2%",
+      "eps": "11.67 +3.9%",
+      "ebitda": "38.85B +4.4%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "117.40B +8.1%",
+      "eps": "13.98 +19.8%",
+      "ebitda": "45.05B +16.0%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "126.45B +7.7%",
+      "eps": "15.63 +11.8%",
+      "ebitda": "48.40B +7.4%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "135.64B +7.3%",
+      "eps": "17.38 +11.2%",
+      "ebitda": "50.35B +4.0%"
+     },
+     {
+      "period": "FY 2031",
+      "revenue": "141.98B +4.7%",
+      "eps": "19.07 +9.7%",
+      "ebitda": "55.46B +10.1%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 30,
+    "price_shown": "268.81",
+    "mean_target": "286.39",
+    "min_target": "193.22",
+    "max_target": "336.00",
+    "upside_shown": "+6.5%",
+    "consensus": "BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "JPM": {
+   "forecast": {
+    "revenue_cagr": "+3.4%",
+    "eps_cagr": "+5.3%",
+    "window": "FY26-FY31",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "209.96B +12.7%",
+      "eps": "25.05 +22.0%",
+      "ebitda": "-"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "219.86B +4.7%",
+      "eps": "25.83 +3.1%",
+      "ebitda": "-"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "231.17B +5.1%",
+      "eps": "27.78 +7.5%",
+      "ebitda": "-"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "233.43B +1.0%",
+      "eps": "28.53 +2.7%",
+      "ebitda": "-"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "245.63B +5.2%",
+      "eps": "31.32 +9.8%",
+      "ebitda": "-"
+     },
+     {
+      "period": "FY 2031",
+      "revenue": "247.70B +0.8%",
+      "eps": "32.43 +3.5%",
+      "ebitda": "-"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 32,
+    "price_shown": "316.33",
+    "mean_target": "380.19",
+    "min_target": "315.12",
+    "max_target": "446.25",
+    "upside_shown": "+20.2%",
+    "consensus": "BUY",
+    "as_of": "2026-12-01"
+   }
+  },
+  "MCO": {
+   "forecast": {
+    "revenue_cagr": "+6.8%",
+    "eps_cagr": "+13.2%",
+    "window": "FY26-FY30",
+    "rows": [
+     {
+      "period": "FY 2026",
+      "revenue": "8.30B +6.9%",
+      "eps": "16.93 +13.9%",
+      "ebitda": "4.42B +10.6%"
+     },
+     {
+      "period": "FY 2027",
+      "revenue": "8.86B +6.7%",
+      "eps": "18.76 +10.9%",
+      "ebitda": "4.79B +8.1%"
+     },
+     {
+      "period": "FY 2028",
+      "revenue": "9.51B +7.4%",
+      "eps": "20.86 +11.2%",
+      "ebitda": "5.21B +8.9%"
+     },
+     {
+      "period": "FY 2029",
+      "revenue": "10.21B +7.3%",
+      "eps": "24.31 +16.5%",
+      "ebitda": "5.63B +8.0%"
+     },
+     {
+      "period": "FY 2030",
+      "revenue": "10.82B +6.0%",
+      "eps": "27.80 +14.4%",
+      "ebitda": "6.08B +8.1%"
+     }
+    ]
+   },
+   "ratings": {
+    "n_analysts": 31,
+    "price_shown": "497.34",
+    "mean_target": "569.88",
+    "min_target": "484.80",
+    "max_target": "630.00",
+    "upside_shown": "+14.6%",
+    "consensus": "STRONG BUY",
+    "as_of": "2026-12-01"
+   }
+  }
+ }
+}

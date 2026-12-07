@@ -16,6 +16,7 @@ from rtr.data.providers.prices import PriceProvider
 from rtr.data.providers.sec import SecProvider
 from rtr.reports.company_report import render
 from rtr.research.company import analyze_company, estimate_beta
+from rtr.research.consensus import consensus_comparison
 from rtr.universe.build import build_universe
 from rtr.warehouse.store import Warehouse
 from rtr.core.settings import Settings, load_settings
@@ -99,13 +100,20 @@ class Rtr:
         beta = estimate_beta(px, spy)
         run_id = uuid.uuid4().hex[:12]
         started = utcnow()
+        from rtr.data.providers.fluere_capture import consensus_for
+        cons = consensus_for(self.wh, ticker, as_of)
         res = analyze_company(facts, as_of=as_of, sic=sec.get("sic"), price=price, price_date=price_date,
                               risk_free=rf / 100 if rf is not None else None, beta=beta.get("beta"),
-                              name=sec["name"], ticker=ticker.upper())
+                              name=sec["name"], ticker=ticker.upper(),
+                              consensus_growth=cons["revenue_cagr"] if cons else None)
         res["beta_estimate"] = beta
+        res["consensus"] = consensus_comparison(res, cons)
         sources = [f"SEC XBRL companyfacts CIK {sec['cik']:010d} (facts filed <= {as_of})",
                    f"Price: {px['provider'][-1] + ' ' + str(price_date) if price else 'none'}",
                    f"Risk-free: FRED DGS10 {rf}% on {rf_date}" if rf is not None else "Risk-free: unavailable"]
+        if res["consensus"]:
+            sources.append(f"Analyst consensus: Capital Fluere (browser capture {res['consensus']['captured_at']}, "
+                           "secondary source, not verified against primary data)")
         out_path = None
         if write:
             md = render(res, sources)
@@ -117,6 +125,10 @@ class Rtr:
                              json.dumps({"dq": res["data_quality"]["status"]})])
         res["report_path"] = str(out_path) if out_path else None
         return res
+
+    def ingest_fluere(self, path) -> int:
+        from rtr.data.providers.fluere_capture import ingest, load_capture_file
+        return sum(ingest(self.wh, c) for c in load_capture_file(path))
 
     def status(self) -> dict:
         q = lambda s: self.wh.con.execute(s).fetchall()  # noqa: E731
