@@ -19,6 +19,7 @@ def main(argv=None):
     p = sub.add_parser("sync-company"); p.add_argument("tickers", nargs="+")
     p = sub.add_parser("sync-prices"); p.add_argument("tickers", nargs="+"); p.add_argument("--provider", default="tiingo", choices=["tiingo", "stooq", "alphavantage"])
     p = sub.add_parser("analyze"); p.add_argument("tickers", nargs="+"); p.add_argument("--as-of")
+    p = sub.add_parser("dashboard"); p.add_argument("tickers", nargs="*"); p.add_argument("--no-open", action="store_true")
     p = sub.add_parser("ingest-fluere"); p.add_argument("files", nargs="+")
     p = sub.add_parser("universe"); p.add_argument("--limit", type=int, default=20)
     p = sub.add_parser("paper-open"); p.add_argument("--start", required=True)
@@ -53,6 +54,12 @@ def main(argv=None):
     elif a.cmd == "sync-prices":
         for t in ["SPY", *a.tickers]:
             print(t, r.sync_prices(t, a.provider))
+    elif a.cmd == "dashboard":
+        out = r.dashboard(a.tickers or None)
+        print("dashboard:", out)
+        if not a.no_open:
+            import webbrowser
+            webbrowser.open(out.resolve().as_uri())
     elif a.cmd == "ingest-fluere":
         for f in a.files:
             print(f, "observations:", r.ingest_fluere(f))

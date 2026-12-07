@@ -125,3 +125,13 @@ def test_fluere_consensus_flows_into_report(rtr, tmp_path):
     assert "NOT AVAILABLE" not in rep.split("## Analyst consensus")[1].split("##")[0]
     # a capture made after as_of must not leak into a point-in-time analysis
     assert rtr.analyze("TST", as_of=date(2025, 3, 3), write=False)["consensus"] is None
+
+
+def test_dashboard_html(rtr):
+    rtr.sync_universe(); rtr.sync_company("TST"); rtr.sync_macro()
+    rtr.sync_prices("SPY", "stooq"); rtr.sync_prices("TST", "stooq")
+    rtr.analyze("TST", as_of=date(2025, 3, 5))
+    out = rtr.dashboard(as_of=date(2025, 3, 5))
+    page = out.read_text()
+    assert page.startswith("<!DOCTYPE html>") and "id='d-TST'" in page and "<polyline" in page
+    assert "Intrinsic valuation (ESTIMATE)" in page and "Paper account" not in page or "Simulated only" in page
