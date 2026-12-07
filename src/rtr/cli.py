@@ -17,7 +17,7 @@ def main(argv=None):
     sub.add_parser("sync-universe")
     sub.add_parser("sync-macro")
     p = sub.add_parser("sync-company"); p.add_argument("tickers", nargs="+")
-    p = sub.add_parser("sync-prices"); p.add_argument("tickers", nargs="+"); p.add_argument("--provider", default="stooq")
+    p = sub.add_parser("sync-prices"); p.add_argument("tickers", nargs="+"); p.add_argument("--provider", default="tiingo", choices=["tiingo", "stooq", "alphavantage"])
     p = sub.add_parser("analyze"); p.add_argument("tickers", nargs="+"); p.add_argument("--as-of")
     p = sub.add_parser("universe"); p.add_argument("--limit", type=int, default=20)
     p = sub.add_parser("paper-open"); p.add_argument("--start", required=True)

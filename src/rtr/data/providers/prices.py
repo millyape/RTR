@@ -22,8 +22,10 @@ STOOQ_INFO = ProviderInfo(
     name="Stooq", kind="EOD prices (global)", access="CSV download, no key",
     license_note="Automated-use terms not clearly published: treat as UNVERIFIED, personal research only",
     rate_limit="unpublished; RTR throttles to 1 request / 2 s", coverage="US, DE, UK, JP and others via suffixes",
-    integration="public download", status="implemented_unverified_live",
-    limitations=["Close prices may be split-adjusted only; dividend adjustment not documented",
+    integration="public download", status="blocked",
+    verified=["2026-12-07: from the user's Mac Stooq answered with a browser-verification page instead of CSV"],
+    limitations=["Automated download currently blocked by a bot check; RTR does not try to bypass it",
+                 "Close prices may be split-adjusted only; dividend adjustment not documented",
                  "No corporate-action file: total return must be built separately"],
 )
 ALPHAVANTAGE_INFO = ProviderInfo(
@@ -36,9 +38,40 @@ ALPHAVANTAGE_INFO = ProviderInfo(
 )
 
 
+TIINGO_INFO = ProviderInfo(
+    name="Tiingo", kind="EOD prices incl. dividend/split-adjusted close (US + some global)",
+    access="REST with free API key (user-supplied, sent in Authorization header, never in URLs)",
+    license_note="Tiingo terms; free tier for personal use, no redistribution",
+    rate_limit="free tier per Tiingo docs: ~1,000 requests/day, ~500 unique symbols/month",
+    coverage="US equities and ETFs back to the 1960s for many symbols", integration="official API",
+    status="implemented_unverified_live",
+    limitations=["adjClose includes dividends and splits: used for total-return benchmarks (SPY TR)",
+                 "Free-tier symbol cap limits broad-universe screening; prices only for shortlisted names"],
+)
+
+
+def parse_tiingo_daily(js: list, symbol: str, snapshot_id: str, currency: str = "USD") -> pl.DataFrame:
+    if isinstance(js, dict):
+        raise ProviderError(f"tiingo: {js.get('detail') or js}")
+    n, now = len(js), utcnow()
+    g = lambda k: [float(r[k]) if r.get(k) is not None else None for r in js]  # noqa: E731
+    return pl.DataFrame({
+        "provider": ["tiingo"] * n, "symbol": [symbol] * n,
+        "px_date": [date.fromisoformat(r["date"][:10]) for r in js],
+        "open": g("open"), "high": g("high"), "low": g("low"), "close": g("close"),
+        "adj_close": pl.Series(g("adjClose"), dtype=pl.Float64), "volume": g("volume"),
+        "currency": [currency] * n, "source": ["tiingo:daily"] * n, "snapshot_id": [snapshot_id] * n,
+        "ingested_at": [now] * n,
+    }, schema_overrides={"volume": pl.Float64})
+
+
 def parse_stooq_csv(text: str, symbol: str, snapshot_id: str, currency: str) -> pl.DataFrame:
-    if not text.strip() or text.strip().lower().startswith("no data"):
+    t = text.strip()
+    if not t or t.lower().startswith("no data"):
         raise ProviderError(f"stooq: no data for {symbol}")
+    if not t.startswith("Date,"):
+        # e.g. an HTML/JavaScript "verify your browser" page: automated access is being refused
+        raise ProviderError(f"stooq: non-CSV response for {symbol} (bot check?): {t[:80]!r}")
     rd = csv.DictReader(io.StringIO(text))
     rows = [r for r in rd if r.get("Close")]
     n, now = len(rows), utcnow()
@@ -71,13 +104,23 @@ def parse_alphavantage_daily(js: dict, symbol: str, snapshot_id: str, currency: 
 
 
 class PriceProvider:
-    def __init__(self, http: HttpClient, wh: Warehouse, alphavantage_key: str | None = None):
-        self.http, self.wh, self._av_key = http, wh, alphavantage_key
+    def __init__(self, http: HttpClient, wh: Warehouse, alphavantage_key: str | None = None,
+                 tiingo_key: str | None = None):
+        self.http, self.wh, self._av_key, self._tiingo_key = http, wh, alphavantage_key, tiingo_key
 
     def sync_stooq(self, symbol: str, currency: str = "USD") -> int:
         resp = self.http.get("https://stooq.com/q/d/l/", params={"s": symbol.lower(), "i": "d"})
         self.wh.record_snapshot(resp.sha256, "stooq", resp.url, resp.fetched_at, resp.snapshot_path)
         return self.wh.insert_df("prices", parse_stooq_csv(resp.text(), symbol.upper(), resp.sha256, currency))
+
+    def sync_tiingo(self, ticker: str, start: str = "2010-01-01", token: str | None = None) -> int:
+        token = token or self._tiingo_key
+        if not token:
+            raise ProviderError("RTR_TIINGO_KEY not set")
+        resp = self.http.get(f"https://api.tiingo.com/tiingo/daily/{ticker.lower()}/prices",
+                             params={"startDate": start}, headers={"Authorization": f"Token {token}"})
+        self.wh.record_snapshot(resp.sha256, "tiingo", resp.url, resp.fetched_at, resp.snapshot_path)
+        return self.wh.insert_df("prices", parse_tiingo_daily(resp.json(), f"{ticker.upper()}.US", resp.sha256))
 
     def sync_alphavantage(self, symbol: str, currency: str = "USD") -> int:
         if not self._av_key:

@@ -51,7 +51,7 @@ def test_full_pipeline(rtr):
     assert meta["sic"] == 3560 and meta["new_facts"] > 100
     assert rtr.sync_company("TST")["new_facts"] == 0          # cached + deduped
     rtr.sync_macro()
-    assert rtr.sync_prices("SPY") > 500 and rtr.sync_prices("TST") > 500
+    assert rtr.sync_prices("SPY", "stooq") > 500 and rtr.sync_prices("TST", "stooq") > 500
     res = rtr.analyze("TST", as_of=date(2025, 3, 5))
     assert res["status"] == "ok" and res["data_quality"]["status"] == "ok"
     assert res["market"]["shares_outstanding"] == 100.0

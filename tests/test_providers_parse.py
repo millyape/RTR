@@ -63,6 +63,8 @@ def test_stooq_and_alphavantage():
     with pytest.raises(ProviderError):
         parse_stooq_csv("No data", "X.US", "s", "USD")
     with pytest.raises(ProviderError):
+        parse_stooq_csv("<html><script>verify you are human</script></html>", "X.US", "s", "USD")
+    with pytest.raises(ProviderError):
         parse_alphavantage_daily({"Note": "rate limit"}, "X", "s", "USD")
     a = parse_alphavantage_daily({"Time Series (Daily)": {"2024-01-02": {"1. open": "1", "2. high": "2", "3. low": "0.5",
                                                                          "4. close": "1.5", "5. volume": "10"}}}, "X", "s", "USD")
@@ -88,3 +90,22 @@ def test_fluere_ingest_restricted_to_domain_and_labelled():
     with pytest.raises(ValueError):
         ingest(wh, Capture("x", "https://evil.example/", "", cap.captured_at, {}, {}))
     assert cross_check(1.46e9, 1.4641e9)["agrees"]
+
+
+def test_tiingo_parse_and_header_token(tmp_path):
+    import httpx
+    from rtr.data.http import HttpClient, default_policies
+    from rtr.data.providers.prices import PriceProvider, parse_tiingo_daily
+    seen = {}
+
+    def h(req):
+        seen["auth"] = req.headers.get("authorization"); seen["url"] = str(req.url)
+        return httpx.Response(200, json=[{"date": "2025-01-02T00:00:00.000Z", "open": 1, "high": 2, "low": 0.5,
+                                          "close": 1.5, "adjClose": 1.4, "volume": 10}])
+    wh = Warehouse()
+    http = HttpClient(tmp_path / "c", tmp_path / "r", default_policies(None), transport=httpx.MockTransport(h))
+    n = PriceProvider(http, wh, tiingo_key="SECRET").sync_tiingo("spy")
+    assert n == 1 and seen["auth"] == "Token SECRET" and "SECRET" not in seen["url"]
+    assert wh.query("SELECT adj_close FROM prices")["adj_close"][0] == 1.4
+    with pytest.raises(ProviderError):
+        parse_tiingo_daily({"detail": "Invalid token"}, "X", "s")

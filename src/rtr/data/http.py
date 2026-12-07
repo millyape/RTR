@@ -111,7 +111,8 @@ class HttpClient:
             tmp.replace(p)
         return str(p)
 
-    def get(self, url: str, params: dict | None = None, ttl_s: float | None = None) -> Response:
+    def get(self, url: str, params: dict | None = None, ttl_s: float | None = None,
+            headers: dict | None = None) -> Response:
         full = str(httpx.URL(url, params=params)) if params else url
         host = urlparse(full).hostname or ""
         pol = self._policy(host)
@@ -128,7 +129,7 @@ class HttpClient:
         if self.offline:
             raise ProviderError(f"offline and no cached copy of {full}")
 
-        headers = dict(pol.headers)
+        headers = {**pol.headers, **(headers or {})}
         if meta:
             if meta.get("etag"):
                 headers["If-None-Match"] = meta["etag"]
@@ -193,9 +194,11 @@ def default_policies(sec_user_agent: str | None) -> dict[str, HostPolicy]:
     return {
         # SEC fair access: max 10 req/s; we stay at <=5 req/s.
         "sec.gov": HostPolicy(0.2, 24 * 3600, sec_headers),
-        "stlouisfed.org": HostPolicy(1.0, 12 * 3600, generic),
+        # FRED drops connections for our custom UA (observed 2026-12-07 on the user's Mac); default httpx UA works.
+        "stlouisfed.org": HostPolicy(1.0, 12 * 3600, {}),
         "europa.eu": HostPolicy(1.0, 12 * 3600, generic),
         "stooq.com": HostPolicy(2.0, 12 * 3600, generic),
         # Alpha Vantage free tier: 25 requests/day; cache for a day.
         "alphavantage.co": HostPolicy(15.0, 24 * 3600, generic),
+        "tiingo.com": HostPolicy(1.0, 12 * 3600, {**generic, "Content-Type": "application/json"}),
     }

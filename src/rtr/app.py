@@ -68,8 +68,10 @@ class Rtr:
         out["EUR/USD"] = self._health("ecb", lambda: mp.sync_ecb_fx("USD"))
         return out
 
-    def sync_prices(self, ticker: str, provider: str = "stooq") -> int:
-        pp = PriceProvider(self.http, self.wh, self.s.alphavantage_key)
+    def sync_prices(self, ticker: str, provider: str = "tiingo") -> int:
+        pp = PriceProvider(self.http, self.wh, self.s.alphavantage_key, self.s.tiingo_key)
+        if provider == "tiingo":
+            return self._health("tiingo", lambda: pp.sync_tiingo(ticker))
         if provider == "alphavantage":
             return self._health("alphavantage", lambda: pp.sync_alphavantage(ticker))
         return self._health("stooq", lambda: pp.sync_stooq(f"{ticker}.US"))
@@ -102,7 +104,7 @@ class Rtr:
                               name=sec["name"], ticker=ticker.upper())
         res["beta_estimate"] = beta
         sources = [f"SEC XBRL companyfacts CIK {sec['cik']:010d} (facts filed <= {as_of})",
-                   f"Price: {'stooq ' + str(price_date) if price else 'none'} (provider terms UNVERIFIED)",
+                   f"Price: {px['provider'][-1] + ' ' + str(price_date) if price else 'none'}",
                    f"Risk-free: FRED DGS10 {rf}% on {rf_date}" if rf is not None else "Risk-free: unavailable"]
         out_path = None
         if write:

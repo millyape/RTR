@@ -11,6 +11,7 @@ class Settings:
     home: Path
     sec_user_agent: str | None
     alphavantage_key: str | None = field(repr=False, default=None)
+    tiingo_key: str | None = field(repr=False, default=None)
     offline: bool = False
 
     @property
@@ -42,5 +43,6 @@ def load_settings(home: str | Path | None = None) -> Settings:
         # It is never hard-coded: the user sets it once, e.g. "RTR research you@example.com".
         sec_user_agent=os.environ.get("RTR_SEC_USER_AGENT"),
         alphavantage_key=os.environ.get("RTR_ALPHAVANTAGE_KEY"),
+        tiingo_key=os.environ.get("RTR_TIINGO_KEY"),
         offline=os.environ.get("RTR_OFFLINE", "0") == "1",
     )
