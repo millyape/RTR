@@ -306,6 +306,15 @@ table.bt,.qbar,.menubar,.opts,.ftab,.stabs,.newsbar,.panelbar,.tbar{-webkit-text
 .stabs{line-height:23px;padding:0 10px} .stabs span{line-height:23px}
 .top{padding:2px 6px;font-size:15px} .top #gen{font-size:12px}
 .tk{padding:0 6px}
+
+/* ---- pass 4 ---- */
+table.bt{font-size:24px;letter-spacing:1px} table.bt td,table.bt th{line-height:25px}
+.ftab{font-size:22px;letter-spacing:1px} .stabs{font-size:22px;letter-spacing:1px} .opts{font-size:23px;letter-spacing:1px}
+.menubar{font-size:27px;letter-spacing:1px} .newsbar{font-size:23px;letter-spacing:1px} .panelbar{font-size:23px}
+table.bt,.qbar,.menubar,.opts,.ftab,.stabs,.newsbar,.panelbar,.tbar{-webkit-text-stroke:.5px currentColor}
+.newsbar div{display:grid;grid-template-columns:4ch 12ch 1fr;column-gap:1ch}
+.newsbar .src,.newsbar .tm{width:auto}
+.top{font-size:16px} .top #gen{font-size:13px}
 </style></head><body>
 <div class="top"><span class="brand">RTR</span><span id="tks"></span><span class="sp"></span>
 <span class="mut" id="gen"></span></div>
