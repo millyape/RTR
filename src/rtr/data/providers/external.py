@@ -22,14 +22,21 @@ CAPITAL_FLUERE = ProviderInfo(
     coverage="per marketing page: large-cap universe screener, 9+ news wires, macro for 217 countries (unverified)",
     integration="browser-assisted capture in the user's own logged-in session (adapter: rtr.data.providers.fluere_capture); "
                 "no capture run yet",
-    status="not_integrated",
+    status="verified_browser_access",
     verified=[
         "capitalfluere.com landing page lists features; no developer/API link (checked 2026-12-07)",
         "terms.html reviewed (checked 2026-12-07)",
         "user confirmed: no Fluere API; browser use cleared with Fluere (project thread, 2026-12-07)",
+        "2026-12-07, user's logged-in dashboard read via built-in browser (read only, no clicks): panels seen = "
+        "Statements (annual/quarterly income, balance, cash flow; marked 'second source: as originally filed' when "
+        "its filings index is busy), Forecast (analyst consensus FY26-FY30: revenue, EPS, EBITDA, EBIT, net income, "
+        "OCF, capex, FCF, DPS), Analyst Ratings (count, mean/min/max 1y target, rating distribution, dated rating "
+        "changes by firm), Valuations (market cap, P/E, P/S, P/B, EV/EBITDA, PEG, beta, margins, ROE/ROA, 52w range), "
+        "Financial Model (DCF; showed 'filings feed is busy'), Notes",
     ],
     limitations=[
-        "No feature has been verified inside the terminal yet",
+        "Consensus estimates and analyst ratings are the main gap Fluere fills; no free primary source exists for them",
+        "Fluere statements can come from a 'second source' without restatements: SEC XBRL stays primary",
         "Fluere fundamentals are sourced from SEC filings, so RTR treats SEC as primary and Fluere as cross-check",
         "Credentials are never stored by RTR; any browser session stays the user's own",
     ],

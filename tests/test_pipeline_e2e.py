@@ -96,7 +96,7 @@ def test_api_read_only(rtr):
     assert c.get("/health").json()["live_trading"] == "disabled"
     provs = c.get("/providers").json()
     fl = [p for p in provs if p["name"].startswith("Capital Fluere")][0]
-    assert fl["status"] == "not_integrated"
+    assert fl["status"] == "verified_browser_access"
     a = c.get("/company/TST/analysis", params={"as_of": "2025-03-05"}).json()
     assert a["status"] == "ok" and len(a["metrics"]) == 5
     json.dumps(a)  # serialisable
