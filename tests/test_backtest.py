@@ -82,3 +82,12 @@ def test_spy_parking_variant_invests_idle_money(data):
     park = run(data, date(2023, 1, 1), date(2024, 12, 31), StrategyParams(min_confidence="LOW", max_positions=2, park_in_spy=True))
     assert any(t.get("parking") for t in park["trades"]) and not any(t.get("parking") for t in base["trades"])
     assert min(h["cash_eur"] for h in park["holdings"]) < min(h["cash_eur"] for h in base["holdings"])
+
+
+def test_spy_parking_does_not_block_stock_buys(data):
+    p = StrategyParams(min_confidence="LOW", max_positions=2)
+    base = run(data, date(2023, 1, 1), date(2024, 12, 31), p)
+    from dataclasses import replace
+    park = run(data, date(2023, 1, 1), date(2024, 12, 31), replace(p, park_in_spy=True))
+    stock_buys = lambda r: sorted((t["date"], t["ticker"]) for t in r["trades"] if t["side"] == "buy" and not t.get("parking"))  # noqa: E731
+    assert stock_buys(park) == stock_buys(base)

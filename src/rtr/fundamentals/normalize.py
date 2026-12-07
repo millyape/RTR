@@ -154,3 +154,60 @@ def is_stale(statements: pl.DataFrame, as_of: date, max_age_days: int = 456) -> 
     if statements.is_empty():
         return True
     return (as_of - statements["period_end"].max()) > timedelta(days=max_age_days)
+
+
+COVER_MAX_AGE_DAYS = 200      # dei cover-page count must be this fresh to be used as-is
+SHARES_MAX_AGE_DAYS = 450     # older than this: no usable share count (valuation per share not possible)
+
+
+def _price_split_factor(px: pl.DataFrame | None, then: date, now: date) -> float:
+    """Forward-split factor between two dates, from raw vs adjusted closes (dividend drift ignored by
+    snapping to a common split ratio). 1.0 when no price data or no recognisable split."""
+    if px is None or px.is_empty() or "adj_close" not in px.columns:
+        return 1.0
+
+    def ratio(d):
+        hit = px.filter(pl.col("px_date") <= d).tail(1)
+        if hit.is_empty() or not hit["adj_close"][0]:
+            return None
+        return hit["close"][0] / hit["adj_close"][0]
+
+    a, b = ratio(then), ratio(now)
+    if not a or not b:
+        return 1.0
+    f = a / b
+    for s in SPLIT_RATIOS:
+        if abs(f / s - 1) <= 0.12:          # wide enough to absorb years of dividend adjustment
+            return float(s)
+    return 1.0
+
+
+def shares_for_valuation(facts: pl.DataFrame, as_of: date, px: pl.DataFrame | None = None) -> dict:
+    """Share count to divide equity value by at `as_of`, with its source and age.
+
+    1. dei cover-page count (EntityCommonStockSharesOutstanding) if filed recently enough;
+    2. otherwise diluted weighted-average shares of the latest 10-Q/10-K period;
+    3. either one is scaled by any stock split between its date and `as_of` seen in the price series.
+    Multi-class filers whose counts are only tagged per class (V, MA, BRK, ...) can end up with nothing
+    fresh: then shares is None and per-share valuation is refused rather than guessed."""
+    f = facts.filter(pl.col("filed") <= as_of)
+    cands = []
+    cov = f.filter(pl.col("concept").is_in(["EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding"])
+                   & (pl.col("unit") == "shares"))
+    if not cov.is_empty():
+        r = cov.sort(["period_end", "filed"]).row(-1, named=True)
+        if (as_of - r["period_end"]).days <= COVER_MAX_AGE_DAYS:
+            cands.append(("cover", r))
+    wd = f.filter((pl.col("concept") == "WeightedAverageNumberOfDilutedSharesOutstanding") & (pl.col("unit") == "shares"))
+    if not wd.is_empty():
+        r = wd.sort(["period_end", "filed"]).row(-1, named=True)
+        cands.append(("diluted_weighted", r))
+    if not cands:
+        return {"shares": None, "date": None, "source": None, "reason": "no share count on file"}
+    src, r = max(cands, key=lambda c: (c[1]["period_end"], c[0] == "cover"))
+    age = (as_of - r["period_end"]).days
+    if age > SHARES_MAX_AGE_DAYS:
+        return {"shares": None, "date": r["period_end"], "source": src,
+                "reason": f"latest share count is {age} days old ({r['period_end']})"}
+    k = _price_split_factor(px, r["period_end"], as_of)
+    return {"shares": r["value"] * k, "date": r["period_end"], "source": src, "split_factor": k, "age_days": age}

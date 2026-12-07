@@ -89,7 +89,7 @@ def signal(data: Data, ticker: str, t: date, params: StrategyParams) -> dict:
     beta = estimate_beta(px.tail(600), spy.tail(600)).get("beta")
     res = analyze_company(facts, as_of=cut, sic=data.sic.get(ticker), price=price, price_date=pdate,
                           risk_free=rf / 100 if rf is not None else None, beta=beta, ticker=ticker,
-                          mc_draws=params.mc_draws)
+                          mc_draws=params.mc_draws, price_history=px)
     if res.get("status") != "ok":
         return {"ticker": ticker, "label": "NO VERDICT", "reason": "insufficient statements"}
     hist = historical_multiples(res["statements"], res["metrics"], facts, px, cut)
@@ -162,6 +162,24 @@ def run(data: Data, start: date, end: date, params: StrategyParams = StrategyPar
             # buys: equal weight of current NAV, capped
             port_val = cash + sum(units[t] * px_idx[t][d][1] / fx for t in units if d in px_idx[t])
             per = min(params.max_weight, (1 - params.min_cash) / max(params.max_positions, 1)) * port_val
+            if "__SPY__" in shares:
+                # free up parked money for the new stock buys (sell only what is needed, whole shares)
+                new = [s for s in chosen if s["ticker"] not in shares]
+                need = len(new) * per * 1.01 - (cash - params.min_cash * port_val)
+                p = px_idx["__SPY__"].get(d)
+                if need > 0 and p:
+                    ex = costs.execution_price(p[0], "sell")
+                    n = min(shares["__SPY__"], math.ceil(need * fx / ex))
+                    g = n * ex / fx
+                    fee = costs.commission(g)
+                    cash += g - fee
+                    trades.append({"date": key, "ticker": "SPY", "side": "sell", "shares": n, "price_usd": p[0],
+                                   "value_eur": g, "fee_eur": fee, "parking": True})
+                    if n == shares["__SPY__"]:
+                        del shares["__SPY__"], units["__SPY__"]
+                    else:
+                        units["__SPY__"] *= (shares["__SPY__"] - n) / shares["__SPY__"]
+                        shares["__SPY__"] -= n
             for s in chosen:
                 t = s["ticker"]
                 if t in shares:
@@ -189,23 +207,16 @@ def run(data: Data, start: date, end: date, params: StrategyParams = StrategyPar
                 spy_val = units.get("__SPY__", 0) * p[1] / fx if p and "__SPY__" in units else 0.0
                 nav_now = cash + stock_val + spy_val
                 want = max(nav_now * (1 - params.min_cash) - stock_val, 0.0)
-                if p and abs(want - spy_val) > 0.05 * nav_now:
-                    if "__SPY__" in shares:   # sell the whole parking position, then rebuy the target size
-                        ex = costs.execution_price(p[0], "sell")
-                        g = shares["__SPY__"] * ex / fx
-                        fee = costs.commission(g)
-                        cash += g - fee
-                        trades.append({"date": key, "ticker": "SPY", "side": "sell", "shares": shares["__SPY__"],
-                                       "price_usd": p[0], "value_eur": g, "fee_eur": fee, "parking": True})
-                        del shares["__SPY__"], units["__SPY__"]
+                if p and want - spy_val > 0.05 * nav_now:      # top up the parking position
                     ex = costs.execution_price(p[0], "buy")
-                    n = math.floor(min(want, cash - params.min_cash * nav_now) * fx / ex)
+                    n = math.floor(min(want - spy_val, cash - params.min_cash * nav_now) * fx / ex)
                     if n >= 1:
                         g = n * ex / fx
                         fee = costs.commission(g)
                         if g + fee <= cash:
                             cash -= g + fee
-                            shares["__SPY__"], units["__SPY__"] = n, n * p[0] / p[1]
+                            shares["__SPY__"] = shares.get("__SPY__", 0) + n
+                            units["__SPY__"] = units.get("__SPY__", 0.0) + n * p[0] / p[1]
                             trades.append({"date": key, "ticker": "SPY", "side": "buy", "shares": n, "price_usd": p[0],
                                            "value_eur": g, "fee_eur": fee, "parking": True})
             holdings_log.append({"date": key, "holdings": sorted(x for x in shares if x != "__SPY__"),

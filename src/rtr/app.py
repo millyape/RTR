@@ -121,7 +121,7 @@ class Rtr:
         res = analyze_company(facts, as_of=as_of, sic=sec.get("sic"), price=price, price_date=price_date,
                               risk_free=rf / 100 if rf is not None else None, beta=beta.get("beta"),
                               name=sec["name"], ticker=ticker.upper(),
-                              consensus_growth=cons["revenue_cagr"] if cons else None)
+                              consensus_growth=cons["revenue_cagr"] if cons else None, price_history=px)
         res["beta_estimate"] = beta
         res["consensus"] = consensus_comparison(res, cons)
         if res.get("status") == "ok":

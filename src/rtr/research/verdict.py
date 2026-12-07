@@ -16,7 +16,7 @@ from datetime import date, timedelta
 
 import polars as pl
 
-from rtr.fundamentals.normalize import latest_shares_outstanding
+from rtr.fundamentals.normalize import shares_for_valuation
 
 BAND = 0.15            # +/- 15% around fair value counts as FAIR
 MIN_YEARS = 3          # history years needed for a multiple to count
@@ -45,7 +45,7 @@ def historical_multiples(st: pl.DataFrame, metrics: pl.DataFrame, facts: pl.Data
         if fa is None or fa > as_of:
             continue
         p = _price_on_or_after(px, fa)
-        sh, _ = latest_shares_outstanding(facts, fa)
+        sh = shares_for_valuation(facts, fa, px)["shares"]
         if not p or not sh:
             continue
         mcap = p * sh

@@ -102,3 +102,24 @@ def test_first_available_is_original_filing_not_later_comparative():
     st = annual_statements(parse_company_facts(raw, "s"))
     fa = dict(zip(st["period_end"].to_list(), st["first_available"].to_list()))
     assert fa[date(2023, 12, 31)] == date(2024, 2, 15)
+
+
+def _shares_facts(rows):
+    return pl.DataFrame(rows, schema={"concept": pl.Utf8, "unit": pl.Utf8, "period_end": pl.Date, "filed": pl.Date,
+                                      "value": pl.Float64})
+
+
+def test_shares_for_valuation_prefers_fresh_and_adjusts_for_splits():
+    from rtr.fundamentals.normalize import shares_for_valuation
+    f = _shares_facts([
+        {"concept": "EntityCommonStockSharesOutstanding", "unit": "shares", "period_end": date(2010, 10, 27), "filed": date(2010, 11, 2), "value": 122.5e6},
+        {"concept": "WeightedAverageNumberOfDilutedSharesOutstanding", "unit": "shares", "period_end": date(2013, 12, 31), "filed": date(2014, 2, 14), "value": 121.5e6},
+    ])
+    # 10:1 split on 2014-01-22: raw close / adjusted close ratio drops 10x
+    px = pl.DataFrame({"px_date": [date(2013, 12, 31), date(2014, 3, 31)], "close": [760.0, 76.0], "adj_close": [70.0, 70.5]})
+    out = shares_for_valuation(f, date(2014, 4, 1), px)
+    assert out["source"] == "diluted_weighted" and out["split_factor"] == 10.0
+    assert out["shares"] == pytest.approx(1.215e9)
+    # nothing fresh at all -> refuse
+    stale = shares_for_valuation(f, date(2016, 1, 1), px)
+    assert stale["shares"] is None and "days old" in stale["reason"]

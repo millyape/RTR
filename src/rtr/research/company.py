@@ -17,7 +17,7 @@ import polars as pl
 
 from rtr.forensics.scores import assess, is_financial
 from rtr.fundamentals.metrics import cagr, compute_metrics, effective_tax_rate, total_debt
-from rtr.fundamentals.normalize import annual_statements, latest_shares_outstanding
+from rtr.fundamentals.normalize import annual_statements, shares_for_valuation
 from rtr.quality.checks import check_statements, overall_status
 from rtr.valuation import dcf
 
@@ -74,7 +74,7 @@ def base_assumptions(st_rows: list[dict], risk_free: float, beta: float | None, 
 def analyze_company(facts: pl.DataFrame, *, as_of: date, sic: int | None, price: float | None,
                     price_date: date | None, risk_free: float | None, beta: float | None = None,
                     name: str = "", ticker: str = "", mc_draws: int = 10_000,
-                    consensus_growth: float | None = None) -> dict:
+                    consensus_growth: float | None = None, price_history: pl.DataFrame | None = None) -> dict:
     st = annual_statements(facts, as_of=as_of)
     issues = check_statements(st, as_of)
     res: dict = {"ticker": ticker, "name": name, "as_of": as_of.isoformat(), "sic": sic,
@@ -86,9 +86,15 @@ def analyze_company(facts: pl.DataFrame, *, as_of: date, sic: int | None, price:
     res["statements"] = st
     res["metrics"] = compute_metrics(st)
     res["forensics"] = assess(rows, sic)
-    shares, shares_date = latest_shares_outstanding(facts, as_of)
+    sh = shares_for_valuation(facts, as_of, price_history)
+    shares, shares_date = sh["shares"], sh["date"]
+    if shares is None:
+        res["data_quality"]["issues"].append({"check": "share_count", "severity": "error",
+                                              "detail": sh.get("reason") or "no share count", "period_end": None})
+        res["data_quality"]["status"] = "error"
     res["market"] = {"price": price, "price_date": price_date.isoformat() if price_date else None,
                      "shares_outstanding": shares, "shares_date": shares_date.isoformat() if shares_date else None,
+                     "shares_source": sh.get("source"), "shares_split_factor": sh.get("split_factor"),
                      "market_cap": price * shares if price and shares else None}
     val: dict = {"status": "not_run"}
     if risk_free is None:
