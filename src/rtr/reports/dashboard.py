@@ -315,6 +315,13 @@ table.bt,.qbar,.menubar,.opts,.ftab,.stabs,.newsbar,.panelbar,.tbar{-webkit-text
 .newsbar div{display:grid;grid-template-columns:4ch 12ch 1fr;column-gap:1ch}
 .newsbar .src,.newsbar .tm{width:auto}
 .top{font-size:16px} .top #gen{font-size:13px}
+
+/* ---- pass 5: fit 1549px ---- */
+table.bt{table-layout:fixed;width:100%}
+table.bt td.lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none}
+table.bt td.v,table.bt td.p{overflow:hidden}
+.ftab{letter-spacing:0;font-size:19px;padding:0 18px 0 10px}
+.newsbar div>*:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head><body>
 <div class="top"><span class="brand">RTR</span><span id="tks"></span><span class="sp"></span>
 <span class="mut" id="gen"></span></div>
@@ -443,10 +450,10 @@ function company(c){
   <div class="ftabs">${TABS.map(([k,l],i)=>`<span class="ftab ${k===curTab?'on':''}" data-k="${k}" onclick="tab('${k}')"><i>${i+1})</i>${l}</span>`).join('')}</div>
   <div id="stabs"></div>
   <div id="panes"></div>
-  <div class="panelbar"><span class="n">300)</span> Edit Panel <span class="n">301)</span> Expand Panel</div><div class="newsbar">${(c.dq?.issues||[]).slice(0,3).map(i=>`<div><span class="src">DQ</span><span class="tm">${esc(i.period_end||c.as_of)}</span>*${esc(i.check.toUpperCase())}: ${esc(i.detail)}</div>`).join('')}
-   ${(c.forensics?.flags||[]).slice(0,2).map(f=>`<div><span class="src">FX</span><span class="tm">${esc(c.as_of)}</span>*${esc(f.toUpperCase())}</div>`).join('')}
-   ${c.cons?`<div><span class="src">CF</span><span class="tm">${esc((c.cons.ratings_as_of||''))}</span>*${c.cons.n_analysts?fm(c.cons.n_analysts,0):'?'} ANALYSTS · MEAN TARGET ${fm(c.cons.mean_target)} · ${esc(c.cons.consensus_label||'')} · REV CAGR ${fp(c.cons.revenue_cagr)} ${esc(c.cons.window||'')}</div>`:''}
-   ${!(c.dq?.issues||[]).length&&!(c.forensics?.flags||[]).length&&!c.cons?'<div><span class="src">DQ</span>*NO DATA-QUALITY ISSUES</div>':''}</div>`;
+  <div class="panelbar"><span class="n">300)</span> Edit Panel <span class="n">301)</span> Expand Panel</div><div class="newsbar">${(c.dq?.issues||[]).slice(0,3).map(i=>`<div><span class="src">DQ</span><span class="tm">${esc(i.period_end||c.as_of)}</span><span>*${esc(i.check.toUpperCase())}: ${esc(i.detail)}</span></div>`).join('')}
+   ${(c.forensics?.flags||[]).slice(0,2).map(f=>`<div><span class="src">FX</span><span class="tm">${esc(c.as_of)}</span><span>*${esc(f.toUpperCase())}</span></div>`).join('')}
+   ${c.cons?`<div><span class="src">CF</span><span class="tm">${esc((c.cons.ratings_as_of||''))}</span><span>*${c.cons.n_analysts?fm(c.cons.n_analysts,0):'?'} ANALYSTS · MEAN TARGET ${fm(c.cons.mean_target)} · ${esc(c.cons.consensus_label||'')} · REV CAGR ${fp(c.cons.revenue_cagr)} ${esc(c.cons.window||'')}</span></div>`:''}
+   ${!(c.dq?.issues||[]).length&&!(c.forensics?.flags||[]).length&&!c.cons?'<div><span class="src">DQ</span><span></span><span>*NO DATA-QUALITY ISSUES</span></div>':''}</div>`;
   window._c=c;tab(curTab);
 }
 function tab(k){curTab=k;document.querySelectorAll('.ftab').forEach(e=>e.classList.toggle('on',e.dataset.k===k));
@@ -521,7 +528,7 @@ function bt(t,groups,ist){
   for(const [k,kids] of groups){const r=R(k);if(!r)continue;used.add(k);body+=row(r,true);for(const c of kids){const x=R(c);if(x){used.add(c);body+=row(x,false)}}}
   for(const r of t.rows)if(!used.has(r.key))body+=row(r,true);
   const unit=t.rows[0]?.kind==='pct'||t.rows[0]?.kind==='x'?'Ratios':'In Millions of USD except Per Share';
-  return `<div class="bt-wrap"><table class="bt"><tr><th colspan="2" class="lh">${unit}</th>${t.periods.map(p=>`<th colspan="2">${p.slice(0,4)} Y</th>`).join('')}</tr>
+  return `<div class="bt-wrap"><table class="bt"><colgroup><col style="width:2.3%"><col style="width:28.7%">${t.periods.map(_=>'<col style="width:10.85%"><col style="width:6.4%">').join('')}</colgroup><tr><th colspan="2" class="lh">${unit}</th>${t.periods.map(p=>`<th colspan="2">${p.slice(0,4)} Y</th>`).join('')}</tr>
    <tr class="hd2"><th colspan="2" class="lh">12 Months Ending</th>${t.periods.map(p=>`<th colspan="2">${p.slice(5,7)}/${p.slice(8,10)}/${p.slice(0,4)}</th>`).join('')}</tr>${body}</table></div>
    <div class="pager"><span onclick="yOff=0;tab(curTab)">&lt;&lt;</span><span onclick="yOff=Math.max(0,yOff-1);tab(curTab)">&lt;</span><span onclick="yOff=yOff+1;tab(curTab)">&gt;</span><span onclick="yOff=999;tab(curTab)">&gt;&gt;</span>
    <span style="background:none;color:#888;cursor:default">${t.periods[0]?.slice(0,4)}–${t.periods[t.periods.length-1]?.slice(0,4)} of ${N} years</span></div>`;
