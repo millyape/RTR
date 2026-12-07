@@ -90,3 +90,15 @@ def test_operating_income_derived_when_untagged():
     r = st.row(-1, named=True)
     assert r["operating_income__concept"] == "derived:pretax_income+interest_expense"
     assert r["operating_income"] == pytest.approx(1464.1 * 0.2 - 10 + 10)
+
+
+def test_first_available_is_original_filing_not_later_comparative():
+    raw = build_facts()
+    # every FY2023 duration fact is repeated as a comparative in the FY2024 10-K (filed 2025-02-15)
+    for c in raw["facts"]["us-gaap"].values():
+        for unit, rows in c["units"].items():
+            rows += [dict(r, filed="2025-02-15", accn="comparative") for r in list(rows)
+                     if r.get("end") == "2023-12-31" and r.get("form") == "10-K"]
+    st = annual_statements(parse_company_facts(raw, "s"))
+    fa = dict(zip(st["period_end"].to_list(), st["first_available"].to_list()))
+    assert fa[date(2023, 12, 31)] == date(2024, 2, 15)

@@ -68,7 +68,11 @@ def annual_statements(facts: pl.DataFrame, as_of: date | None = None) -> pl.Data
                         row = hit.sort("filed").row(-1, named=True)
                         v, c = row["value"], concept
                         if item in ("revenue", "net_income", "cfo"):
-                            f0 = hit["filed"].min()
+                            # first public date of this fiscal year = earliest annual filing that reported it
+                            # (search all filings, not the latest-per-period reduction, which keeps only the
+                            # most recent comparative)
+                            allf = src.filter((pl.col("concept") == concept) & (pl.col("period_end") == row["period_end"]))
+                            f0 = allf["filed"].min() if not allf.is_empty() else hit["filed"].min()
                             first_filed[pe] = min(first_filed.get(pe, f0), f0)
                         break
             vals.append(v)

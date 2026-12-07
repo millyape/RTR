@@ -21,6 +21,7 @@ from rtr.fundamentals.normalize import latest_shares_outstanding
 BAND = 0.15            # +/- 15% around fair value counts as FAIR
 MIN_YEARS = 3          # history years needed for a multiple to count
 MAX_YEARS = 10
+MAX_MULTIPLE = 100.0   # a P/E or EV/EBIT above this is a one-off earnings collapse, not a valuation level
 
 
 def _price_on_or_after(px: pl.DataFrame, d: date, max_days: int = 10) -> float | None:
@@ -49,12 +50,17 @@ def historical_multiples(st: pl.DataFrame, metrics: pl.DataFrame, facts: pl.Data
         ni, fcf, ebit, eq, nd = r.get("net_income"), r.get("fcf"), r.get("operating_income"), r.get("equity"), r.get("net_debt")
         d = {"period_end": str(r["period_end"]), "date": str(fa), "price": p, "market_cap": mcap}
         if ni and ni > 0:
-            obs["pe"].append(mcap / ni); d["pe"] = mcap / ni
+            d["pe"] = mcap / ni
+            if d["pe"] <= MAX_MULTIPLE:
+                obs["pe"].append(d["pe"])
         if fcf and fcf > 0:
-            obs["pfcf"].append(mcap / fcf); d["pfcf"] = mcap / fcf
+            d["pfcf"] = mcap / fcf
+            if d["pfcf"] <= MAX_MULTIPLE:
+                obs["pfcf"].append(d["pfcf"])
         if ebit and ebit > 0:
-            ev = mcap + (nd or 0)
-            obs["ev_ebit"].append(ev / ebit); d["ev_ebit"] = ev / ebit
+            d["ev_ebit"] = (mcap + (nd or 0)) / ebit
+            if d["ev_ebit"] <= MAX_MULTIPLE:
+                obs["ev_ebit"].append(d["ev_ebit"])
         if eq and eq > 0:
             obs["pb"].append(mcap / eq); d["pb"] = mcap / eq
         detail.append(d)
