@@ -293,6 +293,19 @@ table.bt th.lh{background:#1c1c1c;text-align:left}
 .panelbar{background:#0b1a55;color:#fff;text-align:right;padding:2px 12px;font-size:24px;margin-top:8px}
 .panelbar .n{color:#9fb0d8;margin-left:28px}
 .newsbar{margin-top:0;font-size:22px;border-top:0}
+
+/* ---- pass 3: measured against reference ---- */
+table.bt td{padding:0 10px;line-height:24px} table.bt th{padding:0 10px;line-height:24px}
+table.bt td.v{border-left:2px solid #3a3a3a} table.bt th{border-left:2px solid #3a3a3a}
+table.bt td.lab{max-width:440px;overflow:hidden;text-overflow:ellipsis}
+table.bt,.qbar,.menubar,.opts,.ftab,.stabs,.newsbar,.panelbar,.tbar{-webkit-text-stroke:.35px currentColor}
+.menubar .eq,.menubar .m,.menubar .fill{padding-top:0;padding-bottom:0;line-height:27px}
+.opts{padding:0 6px;line-height:24px} .opts .box,.opts .boxw,.opts .adj{line-height:22px}
+.ftabs{background:#4a4a4a;padding-top:2px} .ftab{background:#3c3c3c;color:#cfcfcf;font-size:19px;line-height:23px;padding:0 26px 0 14px}
+.ftab.on{background:#6a6a6a;color:#e0e0e0} .ftab i{font-size:16px;color:#bdbdbd}
+.stabs{line-height:23px;padding:0 10px} .stabs span{line-height:23px}
+.top{padding:2px 6px;font-size:15px} .top #gen{font-size:12px}
+.tk{padding:0 6px}
 </style></head><body>
 <div class="top"><span class="brand">RTR</span><span id="tks"></span><span class="sp"></span>
 <span class="mut" id="gen"></span></div>
@@ -313,7 +326,7 @@ function tickers(){
   $('#tks').innerHTML=`<span class="tk ${cur?'':'on'}" onclick="go(null)">HOME</span> `+
    D.companies.map(c=>`<span class="tk ${cur===c.ticker?'on':''}" onclick="go('${c.ticker}')">${c.ticker}</span>`).join(' ');
 }
-function go(t){cur=t;yOff=null;tickers();t?company(D.companies.find(c=>c.ticker===t)):home();window.scrollTo(0,0)}
+function go(t){cur=t;yOff=null;if(location.hash.slice(1).toUpperCase()!==(t||'HOME'))history.replaceState(null,'','#'+(t||'HOME'));tickers();t?company(D.companies.find(c=>c.ticker===t)):home();window.scrollTo(0,0)}
 
 /* ---------- charts (plain SVG) ---------- */
 function scale(d0,d1,r0,r1,log){if(log){d0=Math.log(d0);d1=Math.log(d1)}const k=(r1-r0)/((d1-d0)||1);return v=>r0+((log?Math.log(v):v)-d0)*k}
@@ -355,6 +368,9 @@ function heat(sens,price){
     const r=price?v/price-1:0,a=Math.min(Math.abs(r),1)*0.55;const bg=r>=0?`rgba(60,207,122,${a})`:`rgba(255,90,78,${a})`;
     return `<td style="background:${bg}">${fm(v,0)}</td>`}).join('')+'</tr>'});return s+'</table>';
 }
+function spark(v){v=v.filter(x=>x!=null);if(v.length<2)return '';const lo=Math.min(...v),hi=Math.max(...v),w=140,h=30;
+  const pts=v.map((x,i)=>`${(i*w/(v.length-1)).toFixed(1)},${(h-2-(x-lo)/((hi-lo)||1)*(h-4)).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}" style="vertical-align:middle"><polyline points="${pts}" fill="none" stroke="${v[v.length-1]>=v[0]?'#9a9a9a':'#d23a32'}" stroke-width="1.5"/></svg>`}
 function drawdown(c){let pk=-Infinity;return c.map(v=>{if(v==null)return null;pk=Math.max(pk,v);return v/pk-1})}
 
 /* ---------- home ---------- */
@@ -406,7 +422,7 @@ function company(c){
    <span class="dd">${esc(c.name.toUpperCase().slice(0,22))} Equity ▾</span><span class="dd">FA ▾</span><span class="dd">Related Functions Menu ⌄</span>
    <span class="sp"></span><span class="msg">✉ Message</span><span class="help">? ▾</span></div><div class="qbar"><div class="r1"><span class="sym">${c.ticker} US</span><span class="cur">$</span>
    <span class="last" style="color:${col}">${chg==null?'':up?'↑':'↓'} ${fm(q.close)}</span><span class="chg" style="color:${col}">${chg==null?'':(up?'+':'')+fm(chg)}</span>
-   <span class="bidask">52w ${fm(q.lo52)} / ${fm(q.hi52)}</span></div>
+   ${c.px?spark(c.px.c.slice(-22)):''}<span class="bidask">52w ${fm(q.lo52)} / ${fm(q.hi52)}</span></div>
    <div class="r2"><span><span class="lab">At</span>${q.date||'–'} d</span><span><span class="lab">Vol</span>${q.volume!=null?Number(q.volume).toLocaleString('en-US'):'–'}</span>
    <span><span class="lab">O</span>${fm(q.open)}</span><span><span class="lab">H</span>${fm(q.high)}</span><span><span class="lab">L</span>${fm(q.low)}</span>
    <span><span class="lab">Mkt cap</span>${big(c.market?.market_cap)}</span></div></div>
@@ -534,5 +550,6 @@ function fo(c){const f=c.forensics||{};
   <table class="fin"><tr><th>Model</th><th>Value</th><th>Reading</th><th>Basis</th></tr>${(f.scores||[]).map(s=>`<tr><td>${esc(s.name)}</td><td>${s.applicable?fm(s.value,2):'n/a'}</td><td style="text-align:left">${esc(s.applicable?s.reading:'not applicable')}</td><td style="text-align:left" class="mut">${esc(s.reason)}</td></tr>`).join('')}</table>
   ${(f.flags||[]).length?'<h4 style="margin-top:10px">Flags</h4><ul>'+f.flags.map(x=>`<li class="amber">${esc(x)}</li>`).join('')+'</ul>':''}
   <h4 style="margin-top:10px">Data quality</h4><ul>${(c.dq?.issues||[]).map(i=>`<li class="${i.severity==='error'?'neg':'amber'}">[${esc(i.severity)}] ${esc(i.check)}: ${esc(i.detail)} ${i.period_end?'('+i.period_end+')':''}</li>`).join('')||'<li class="pos">No issues.</li>'}</ul></div>`}
-go(null);
+window.addEventListener('hashchange',()=>{const t=location.hash.slice(1).toUpperCase();if(t!==(cur||''))go(t||null)});
+{const h=location.hash.slice(1).toUpperCase();go(D.companies.some(c=>c.ticker===h)?h:(h==='HOME'||!D.companies.length?null:D.companies[0].ticker));}
 </script></body></html>"""
