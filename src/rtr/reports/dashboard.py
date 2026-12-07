@@ -142,6 +142,7 @@ def company_payload(res: dict, px, spy, sources: list[str]) -> dict:
                              "lo52": min(yr["low"].drop_nulls().to_list() or yr["close"].to_list()),
                              "provider": q.get("provider")})
     if res.get("status") != "ok":
+        p["verdict"] = _clean(res.get("verdict"))
         p["report"] = md_to_html(render(res, sources))
         return p
     st, m = res.get("statements"), res.get("metrics")
@@ -161,6 +162,9 @@ def company_payload(res: dict, px, spy, sources: list[str]) -> dict:
                                              "value_at_consensus_growth", "ev", "net_debt")})
     p["cons"] = _clean(res.get("consensus"))
     p["beta"] = _clean(res.get("beta_estimate"))
+    p["fv"] = _clean(res.get("fair_value"))
+    p["verdict"] = _clean(res.get("verdict"))
+    p["mult"] = _clean({k: v for k, v in (res.get("multiples_history") or {}).items()})
     p["report"] = md_to_html(render(res, sources))
     return p
 
@@ -319,9 +323,14 @@ table.bt,.qbar,.menubar,.opts,.ftab,.stabs,.newsbar,.panelbar,.tbar{-webkit-text
 /* ---- pass 5: fit 1549px ---- */
 table.bt{table-layout:fixed;width:100%}
 table.bt td.lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none}
-table.bt td.v,table.bt td.p{overflow:hidden}
+table.bt td.v,table.bt td.p{overflow:hidden} table.bt td.v{padding-right:6px} table.bt th.lh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ftab{letter-spacing:0;font-size:19px;padding:0 18px 0 10px}
 .newsbar div>*:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.vd{display:inline-block;padding:0 14px;font-weight:700;color:#000;-webkit-text-stroke:0}
+.vd.UNDERVALUED{background:#4af6c3} .vd.FAIR{background:#ffd54a} .vd.OVERVALUED{background:#ff433d;color:#fff} .vd.NO{background:#777;color:#fff}
+.vdline{display:flex;align-items:center;gap:18px;background:#000;padding:4px 6px;font-size:24px;letter-spacing:1px;flex-wrap:wrap}
+.vdline .lab{color:var(--amb)}
 </style></head><body>
 <div class="top"><span class="brand">RTR</span><span id="tks"></span><span class="sp"></span>
 <span class="mut" id="gen"></span></div>
@@ -394,6 +403,8 @@ function home(){
   const rows=D.companies.map(c=>{const q=c.quote||{},v=c.val||{},k=c.cons||{};const px=q.close;
     const base=v.scenarios?v.scenarios.base.value_per_share:v.base;const chg=q.prev?q.close/q.prev-1:null;
     return `<tr onclick="go('${c.ticker}')"><td><b class="amb">${c.ticker}</b> <span class="mut">${esc(c.name.slice(0,26))}</span></td>
+    <td><span class="vd ${(c.verdict?.label||'NO').split(' ')[0]}" style="font-size:13px;padding:0 6px">${esc(c.verdict?.label||'NO VERDICT')}</span><br><span class="mut">${c.verdict?.confidence||''}</span></td>
+    <td>${fm(c.fv?.fair)}<br><span class="mut">${fm(c.fv?.low,0)}–${fm(c.fv?.high,0)}</span></td>
     <td>${fm(px)}</td><td class="${cls(chg)}">${fp(chg,2)}</td><td>${big(c.market?.market_cap)}</td>
     <td>${fm(v.scenarios?.conservative?.value_per_share)}</td><td><b>${fm(base)}</b></td><td>${fm(v.scenarios?.optimistic?.value_per_share)}</td>
     <td class="${cls(base&&px?base/px-1:null)}">${fp(base&&px?base/px-1:null)}</td>
@@ -408,7 +419,7 @@ function home(){
    <p class="mut">Simulated only. Not connected to any broker.</p>`}
   $('#app').innerHTML=`<div class="fbar"><span class="l">WATCHLIST</span><span class="r">Equity Research Monitor</span></div>
   <div class="sub"><span><b>${D.companies.length}</b> companies</span><span>Value = intrinsic value per share (ESTIMATE)</span><span>Growth = revenue, years 1-5</span><span>Consensus: Capital Fluere capture</span></div>
-  <div class="scroll"><table class="fin wl"><tr><th>Company</th><th>Last</th><th>Chg</th><th>Mkt cap</th><th>Cons.</th><th>Base</th><th>Opt.</th><th>Base vs px</th>
+  <div class="scroll"><table class="fin wl"><tr><th>Company</th><th>Verdict</th><th>Fair value</th><th>Last</th><th>Chg</th><th>Mkt cap</th><th>Cons.</th><th>Base</th><th>Opt.</th><th>Base vs px</th>
   <th>Value @ cons. growth</th><th>g model</th><th>g consensus</th><th>g priced in</th><th>Target</th><th>vs px</th><th>DQ</th><th>Forensics</th></tr>${rows}</table></div>
   <div class="grid2"><div class="card"><h4>Base value vs price (ratio; 1.0 = fairly priced)</h4>${bars({labels:D.companies.map(c=>c.ticker),
     values:D.companies.map(c=>{const b=c.val?.scenarios?.base?.value_per_share??c.val?.base,p=c.quote?.close;return b&&p?b/p:null}),
@@ -447,6 +458,11 @@ function company(c){
   <div class="opts"><span class="n">39)</span><span class="adj">ADJ</span><span class="co">${esc(c.name)}</span><span class="lab">SEC XBRL</span>
    <span class="lab">Periods</span><span class="box">${(c.is?.periods||[]).length}</span><span class="boxw">Annuals&nbsp;▾</span>
    <span class="lab">Cur</span><span class="box">USD (USD)&nbsp;▾</span><span class="lab">DQ</span><span class="box" style="background:${c.dq?.status==='ok'?'#4af6c3':c.dq?.status==='error'?'#ff433d':'#ffd54a'}">${(c.dq?.status||'').toUpperCase()}</span></div>
+  <div class="vdline"><span class="lab">RTR Verdict</span><span class="vd ${(c.verdict?.label||'NO').split(' ')[0]}">${esc(c.verdict?.label||'NO VERDICT')}</span>
+   ${c.verdict?.confidence?`<span><span class="lab">Conf</span> ${c.verdict.confidence}</span>`:''}
+   <span><span class="lab">Fair</span> ${fm(c.fv?.fair)}</span><span><span class="lab">Range</span> ${fm(c.fv?.low)} – ${fm(c.fv?.high)}</span>
+   <span><span class="lab">vs Px</span> <span class="${cls(c.fv?.upside)}">${fp(c.fv?.upside)}</span></span>
+   ${c.cons?.mean_target?`<span><span class="lab">Analyst tgt</span> ${fm(c.cons.mean_target)}</span>`:''}</div>
   <div class="ftabs">${TABS.map(([k,l],i)=>`<span class="ftab ${k===curTab?'on':''}" data-k="${k}" onclick="tab('${k}')"><i>${i+1})</i>${l}</span>`).join('')}</div>
   <div id="stabs"></div>
   <div id="panes"></div>
@@ -527,7 +543,7 @@ function bt(t,groups,ist){
   let body='',used=new Set();
   for(const [k,kids] of groups){const r=R(k);if(!r)continue;used.add(k);body+=row(r,true);for(const c of kids){const x=R(c);if(x){used.add(c);body+=row(x,false)}}}
   for(const r of t.rows)if(!used.has(r.key))body+=row(r,true);
-  const unit=t.rows[0]?.kind==='pct'||t.rows[0]?.kind==='x'?'Ratios':'In Millions of USD except Per Share';
+  const unit=t.rows[0]?.kind==='pct'||t.rows[0]?.kind==='x'?'Ratios':'In Millions of USD exc. Per Share';
   return `<div class="bt-wrap"><table class="bt"><colgroup><col style="width:2.3%"><col style="width:28.7%">${t.periods.map(_=>'<col style="width:10.85%"><col style="width:6.4%">').join('')}</colgroup><tr><th colspan="2" class="lh">${unit}</th>${t.periods.map(p=>`<th colspan="2">${p.slice(0,4)} Y</th>`).join('')}</tr>
    <tr class="hd2"><th colspan="2" class="lh">12 Months Ending</th>${t.periods.map(p=>`<th colspan="2">${p.slice(5,7)}/${p.slice(8,10)}/${p.slice(0,4)}</th>`).join('')}</tr>${body}</table></div>
    <div class="pager"><span onclick="yOff=0;tab(curTab)">&lt;&lt;</span><span onclick="yOff=Math.max(0,yOff-1);tab(curTab)">&lt;</span><span onclick="yOff=yOff+1;tab(curTab)">&gt;</span><span onclick="yOff=999;tab(curTab)">&gt;&gt;</span>
@@ -535,10 +551,16 @@ function bt(t,groups,ist){
 }
 function miniCharts(t,keys){const rs=t.rows.filter(r=>keys.includes(r.key)).slice(0,2);if(!rs.length)return '';
   return `<div class="grid2">${rs.map(r=>`<div class="card"><h4>${r.label}</h4>${bars({labels:t.periods.map(p=>p.slice(0,4)),values:r.values.map(v=>v==null?null:Math.max(v,0)),fmt:v=>big(v),h:Math.max(150,t.periods.length*22),color:'#4f9dff'})}</div>`).join('')}</div>`}
+function fvBlock(c){const f=c.fv||{},px=c.quote?.close,vd=c.verdict||{};const ms=Object.entries(f.methods||{});
+  return `<div class="card" style="margin-top:10px"><h4>Fair value: ${fm(f.fair)} · verdict <span class="vd ${(c.verdict?.label||'NO').split(' ')[0]}">${esc(vd.label||'NO VERDICT')}</span> ${vd.confidence?'· confidence '+vd.confidence:''}</h4>
+  <table class="fin"><tr><th>Method (ESTIMATE)</th><th>Value / share</th><th>vs price</th></tr>${ms.map(([k,x])=>`<tr><td>${esc(k)}</td><td>${fm(x)}</td><td class="${cls(px&&x?x/px-1:null)}">${fp(px&&x?x/px-1:null)}</td></tr>`).join('')}
+  <tr class="hl"><td>Fair value (median of methods)</td><td>${fm(f.fair)}</td><td class="${cls(f.upside)}">${fp(f.upside)}</td></tr></table>
+  <ul>${(vd.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+  ${c.mult?.median?`<p class="mut">Own-history medians over ${c.mult.years} annual reports: P/E ${fm(c.mult.median.pe,1)} · P/FCF ${fm(c.mult.median.pfcf,1)} · EV/EBIT ${fm(c.mult.median.ev_ebit,1)} · P/B ${fm(c.mult.median.pb,1)}. Each measured on the day the report became public, with the share count on file then.</p>`:''}</div>`}
 function va(c){const v=c.val||{},a=v.assumptions||{},px=c.quote?.close;
-  if(!v.scenarios)return `<div class="report"><h3>${esc(v.method||'Valuation')}</h3><p>${v.base!=null?'Value per share: <b>'+fm(v.base)+'</b> vs price '+fm(px):esc(v.reason||'')}</p>${v.cost_of_equity?'<p>Cost of equity '+fp(v.cost_of_equity,1,false)+'</p>':''}</div>`;
+  if(!v.scenarios)return fvBlock(c)+`<div class="report"><h3>${esc(v.method||'Valuation')}</h3><p>${v.base!=null?'Value per share: <b>'+fm(v.base)+'</b> vs price '+fm(px):esc(v.reason||'')}</p>${v.cost_of_equity?'<p>Cost of equity '+fp(v.cost_of_equity,1,false)+'</p>':''}</div>`;
   const mc=v.monte_carlo?.percentiles||{};
-  return `<div class="grid2"><div class="card"><h4>Scenarios (ESTIMATE)</h4><table class="fin"><tr><th>Scenario</th><th>Value / share</th><th>vs price</th></tr>
+  return fvBlock(c)+`<div class="grid2"><div class="card"><h4>DCF scenarios (ESTIMATE)</h4><table class="fin"><tr><th>Scenario</th><th>Value / share</th><th>vs price</th></tr>
    ${['conservative','base','optimistic'].map(s=>{const x=v.scenarios[s].value_per_share;return `<tr class="${s==='base'?'hl':''}"><td>${s}</td><td>${fm(x)}</td><td class="${cls(px?x/px-1:null)}">${fp(px?x/px-1:null)}</td></tr>`}).join('')}
    <tr><td>DCF @ consensus growth</td><td>${fm(v.value_at_consensus_growth)}</td><td class="${cls(px&&v.value_at_consensus_growth?v.value_at_consensus_growth/px-1:null)}">${fp(px&&v.value_at_consensus_growth?v.value_at_consensus_growth/px-1:null)}</td></tr></table>
    <h4 style="margin-top:12px">Monte Carlo percentiles</h4><table class="fin"><tr>${Object.keys(mc).map(k=>`<th>${k}</th>`).join('')}</tr><tr>${Object.values(mc).map(x=>`<td>${fm(x)}</td>`).join('')}</tr></table></div>

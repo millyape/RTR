@@ -108,6 +108,16 @@ class Rtr:
                               consensus_growth=cons["revenue_cagr"] if cons else None)
         res["beta_estimate"] = beta
         res["consensus"] = consensus_comparison(res, cons)
+        if res.get("status") == "ok":
+            from rtr.forensics.scores import is_financial
+            from rtr.research.verdict import fair_value, historical_multiples, verdict
+            hist = historical_multiples(res["statements"], res["metrics"], facts, px, as_of)
+            res["multiples_history"] = hist
+            res["fair_value"] = fair_value(res, hist, is_financial(sec.get("sic")))
+        else:
+            res["fair_value"] = {"methods": {}, "fair": None}
+        from rtr.research.verdict import verdict as _verdict
+        res["verdict"] = _verdict(res, res["fair_value"])
         sources = [f"SEC XBRL companyfacts CIK {sec['cik']:010d} (facts filed <= {as_of})",
                    f"Price: {px['provider'][-1] + ' ' + str(price_date) if price else 'none'}",
                    f"Risk-free: FRED DGS10 {rf}% on {rf_date}" if rf is not None else "Risk-free: unavailable"]

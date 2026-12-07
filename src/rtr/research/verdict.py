@@ -1,0 +1,126 @@
+"""Fair-value range and UNDERVALUED / FAIR / OVERVALUED verdict.
+
+Point-in-time by construction, so the same function drives the backtest:
+- intrinsic: the DCF base value (or residual income for financials)
+- relative to the company's own history: median P/E, P/FCF and EV/EBIT (P/B for financials) over the
+  fiscal years available at `as_of`, each measured at the date the annual report became public, using
+  the share count that was on file at that date (no split mismatch, no look-ahead)
+
+Analyst consensus is NOT an input (it is not available historically); it is shown next to the verdict
+as a cross-check only. Thresholds are fixed rules written down before any backtest.
+"""
+from __future__ import annotations
+
+import statistics
+from datetime import date, timedelta
+
+import polars as pl
+
+from rtr.fundamentals.normalize import latest_shares_outstanding
+
+BAND = 0.15            # +/- 15% around fair value counts as FAIR
+MIN_YEARS = 3          # history years needed for a multiple to count
+MAX_YEARS = 10
+
+
+def _price_on_or_after(px: pl.DataFrame, d: date, max_days: int = 10) -> float | None:
+    hit = px.filter((pl.col("px_date") >= d) & (pl.col("px_date") <= d + timedelta(days=max_days)))
+    return None if hit.is_empty() else hit["close"][0]
+
+
+def historical_multiples(st: pl.DataFrame, metrics: pl.DataFrame, facts: pl.DataFrame, px: pl.DataFrame,
+                         as_of: date) -> dict:
+    """Own-history valuation multiples, each observed when that year's annual report became public."""
+    if st.is_empty() or px is None or px.is_empty():
+        return {"years": 0}
+    m = metrics.select(["period_end", "fcf", "net_debt"]) if "fcf" in metrics.columns else None
+    rows = st.join(m, on="period_end", how="left").to_dicts() if m is not None else st.to_dicts()
+    obs = {"pe": [], "pfcf": [], "ev_ebit": [], "pb": []}
+    detail = []
+    for r in rows[-(MAX_YEARS + 1):-1] if len(rows) > 1 else []:   # exclude the latest year: it is "now"
+        fa = r.get("first_available")
+        if fa is None or fa > as_of:
+            continue
+        p = _price_on_or_after(px, fa)
+        sh, _ = latest_shares_outstanding(facts, fa)
+        if not p or not sh:
+            continue
+        mcap = p * sh
+        ni, fcf, ebit, eq, nd = r.get("net_income"), r.get("fcf"), r.get("operating_income"), r.get("equity"), r.get("net_debt")
+        d = {"period_end": str(r["period_end"]), "date": str(fa), "price": p, "market_cap": mcap}
+        if ni and ni > 0:
+            obs["pe"].append(mcap / ni); d["pe"] = mcap / ni
+        if fcf and fcf > 0:
+            obs["pfcf"].append(mcap / fcf); d["pfcf"] = mcap / fcf
+        if ebit and ebit > 0:
+            ev = mcap + (nd or 0)
+            obs["ev_ebit"].append(ev / ebit); d["ev_ebit"] = ev / ebit
+        if eq and eq > 0:
+            obs["pb"].append(mcap / eq); d["pb"] = mcap / eq
+        detail.append(d)
+    med = {k: (statistics.median(v) if len(v) >= MIN_YEARS else None) for k, v in obs.items()}
+    return {"years": len(detail), "median": med, "n": {k: len(v) for k, v in obs.items()}, "history": detail}
+
+
+def fair_value(res: dict, hist: dict, financial: bool) -> dict:
+    """Combine methods into a per-share fair-value range. Median of available methods = fair value."""
+    mk = res.get("market") or {}
+    shares, price = mk.get("shares_outstanding"), mk.get("price")
+    rows = res["statements"].to_dicts() if res.get("statements") is not None else []
+    last = rows[-1] if rows else {}
+    met = res["metrics"].to_dicts()[-1] if res.get("metrics") is not None and len(res["metrics"]) else {}
+    v = res.get("valuation") or {}
+    med = (hist or {}).get("median") or {}
+    methods: dict[str, float] = {}
+    if "scenarios" in v:
+        methods["DCF (base)"] = v["scenarios"]["base"]["value_per_share"]
+    elif v.get("base"):
+        methods["Residual income"] = v["base"]
+    if shares:
+        ni, fcf, ebit, eq, nd = last.get("net_income"), met.get("fcf"), last.get("operating_income"), last.get("equity"), met.get("net_debt")
+        if med.get("pe") and ni and ni > 0:
+            methods["P/E vs own history"] = med["pe"] * ni / shares
+        if not financial and med.get("pfcf") and fcf and fcf > 0:
+            methods["P/FCF vs own history"] = med["pfcf"] * fcf / shares
+        if not financial and med.get("ev_ebit") and ebit and ebit > 0:
+            methods["EV/EBIT vs own history"] = (med["ev_ebit"] * ebit - (nd or 0)) / shares
+        if financial and med.get("pb") and eq and eq > 0:
+            methods["P/B vs own history"] = med["pb"] * eq / shares
+    vals = [x for x in methods.values() if x is not None and x > 0]
+    if not vals:
+        return {"methods": methods, "fair": None, "low": None, "high": None}
+    return {"methods": methods, "fair": statistics.median(vals), "low": min(vals), "high": max(vals),
+            "price": price, "upside": (statistics.median(vals) / price - 1) if price else None}
+
+
+def verdict(res: dict, fv: dict) -> dict:
+    price, fair = fv.get("price"), fv.get("fair")
+    dq = res.get("data_quality") or {}
+    recent_errors = [i for i in dq.get("issues", []) if i["severity"] == "error"
+                     and (i.get("period_end") is None or str(i["period_end"]) >= str(int(res["as_of"][:4]) - 3))]
+    reasons = []
+    if res.get("status") != "ok" or fair is None or not price:
+        return {"label": "NO VERDICT", "confidence": None,
+                "reasons": ["insufficient data for a fair-value estimate"] + [i["detail"] for i in recent_errors]}
+    if recent_errors:
+        return {"label": "NO VERDICT", "confidence": None,
+                "reasons": ["recent data-quality error: " + "; ".join(i["detail"] for i in recent_errors)]}
+    gap = price / fair - 1
+    label = "UNDERVALUED" if gap < -BAND else "OVERVALUED" if gap > BAND else "FAIR"
+    n = len([x for x in fv["methods"].values() if x and x > 0])
+    spread = fv["high"] / fv["low"] if fv.get("low") else None
+    fo = (res.get("forensics") or {}).get("status")
+    conf = "HIGH"
+    if n < 3 or (spread and spread > 2.0) or fo in ("red",) or dq.get("status") == "error":
+        conf = "LOW"
+    elif (spread and spread > 1.5) or fo == "amber" or dq.get("status") == "warning":
+        conf = "MEDIUM"
+    reasons.append(f"price {price:,.2f} vs fair value {fair:,.2f} ({-gap:+.1%} to fair); band ±{BAND:.0%}")
+    reasons.append(f"{n} methods, range {fv['low']:,.2f} – {fv['high']:,.2f}" + (f" (high/low {spread:.2f}x)" if spread else ""))
+    if fo:
+        reasons.append(f"forensics {fo}")
+    if price < fv["low"]:
+        reasons.append("price is below every method")
+    elif price > fv["high"]:
+        reasons.append("price is above every method")
+    return {"label": label, "confidence": conf, "gap": gap, "reasons": reasons}

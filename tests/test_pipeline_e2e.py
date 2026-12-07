@@ -138,3 +138,16 @@ def test_dashboard_html(rtr):
         shutil.copy(out, os.environ["RTR_KEEP_DASHBOARD"])
     assert page.startswith("<!DOCTYPE html>") and '"ticker": "TST"' in page
     assert "Intrinsic valuation (ESTIMATE)" in page and '"histogram"' in page and '"is": {"periods"' in page
+
+
+def test_verdict_present_and_point_in_time(rtr):
+    rtr.sync_universe(); rtr.sync_company("TST"); rtr.sync_macro()
+    rtr.sync_prices("SPY", "stooq"); rtr.sync_prices("TST", "stooq")
+    res = rtr.analyze("TST", as_of=date(2025, 3, 5), write=False)
+    fv, vd = res["fair_value"], res["verdict"]
+    assert vd["label"] in ("UNDERVALUED", "FAIR", "OVERVALUED", "NO VERDICT")
+    assert "DCF (base)" in fv["methods"]
+    for h in res["multiples_history"].get("history", []):
+        assert h["date"] <= "2025-03-05"
+    if fv["fair"] is not None:
+        assert fv["low"] <= fv["fair"] <= fv["high"]

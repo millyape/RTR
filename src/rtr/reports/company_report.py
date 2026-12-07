@@ -61,6 +61,14 @@ def render(res: dict, sources: list[str]) -> str:
           f"inputs hash `{res.get('inputs_hash','-')}`", "",
           "> Research output, not investment advice. Values below marked ESTIMATE are model outputs from stated "
           "assumptions, not observed facts.", ""]
+    vd = res.get("verdict")
+    if vd:
+        fv = res.get("fair_value") or {}
+        L += [f"## Verdict: **{vd['label']}**" + (f" (confidence {vd['confidence']})" if vd.get("confidence") else ""), ""]
+        if fv.get("fair") is not None:
+            L += [f"Fair value {_f(fv['fair'])} (range {_f(fv['low'])} – {_f(fv['high'])}) vs price {_f(fv.get('price'))} (ESTIMATE)", "",
+                  "| method | value / share |", "|---|---:|"] + [f"| {k} | {_f(v)} |" for k, v in fv["methods"].items()] + [""]
+        L += [f"- {r}" for r in vd.get("reasons", [])] + [""]
     dq = res["data_quality"]
     L += ["## Data quality", f"Status: **{dq['status']}**"]
     for i in dq["issues"]:
