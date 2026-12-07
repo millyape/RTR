@@ -209,5 +209,6 @@ def shares_for_valuation(facts: pl.DataFrame, as_of: date, px: pl.DataFrame | No
     if age > SHARES_MAX_AGE_DAYS:
         return {"shares": None, "date": r["period_end"], "source": src,
                 "reason": f"latest share count is {age} days old ({r['period_end']})"}
-    k = _price_split_factor(px, r["period_end"], as_of)
+    # a filing made after a split already reports post-split counts: measure splits from the FILING date
+    k = _price_split_factor(px, r["filed"], as_of)
     return {"shares": r["value"] * k, "date": r["period_end"], "source": src, "split_factor": k, "age_days": age}

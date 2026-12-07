@@ -117,9 +117,16 @@ def test_shares_for_valuation_prefers_fresh_and_adjusts_for_splits():
     ])
     # 10:1 split on 2014-01-22: raw close / adjusted close ratio drops 10x
     px = pl.DataFrame({"px_date": [date(2013, 12, 31), date(2014, 3, 31)], "close": [760.0, 76.0], "adj_close": [70.0, 70.5]})
+    # FY2013 count filed 2014-02-14, after the split: already post-split, must NOT be scaled again
     out = shares_for_valuation(f, date(2014, 4, 1), px)
-    assert out["source"] == "diluted_weighted" and out["split_factor"] == 10.0
-    assert out["shares"] == pytest.approx(1.215e9)
+    assert out["source"] == "diluted_weighted" and out["split_factor"] == 1.0
+    assert out["shares"] == pytest.approx(121.5e6)
+    # a pre-split count filed before the split IS scaled
+    f2 = _shares_facts([{"concept": "WeightedAverageNumberOfDilutedSharesOutstanding", "unit": "shares",
+                         "period_end": date(2013, 9, 30), "filed": date(2013, 10, 31), "value": 121.6e6}])
+    px2 = pl.DataFrame({"px_date": [date(2013, 10, 31), date(2014, 3, 31)], "close": [760.0, 76.0], "adj_close": [70.0, 70.5]})
+    out2 = shares_for_valuation(f2, date(2014, 4, 1), px2)
+    assert out2["split_factor"] == 10.0 and out2["shares"] == pytest.approx(1.216e9)
     # nothing fresh at all -> refuse
     stale = shares_for_valuation(f, date(2016, 1, 1), px)
     assert stale["shares"] is None and "days old" in stale["reason"]
