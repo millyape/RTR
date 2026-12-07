@@ -44,6 +44,8 @@ def test_encode_decode_roundtrip():
     for i in [0, 1, 777, S.SPACE_SIZE // 3, S.SPACE_SIZE - 1]:
         assert S.encode(S.decode(i)) == i
     assert S.decode(S.encode(S.RTR_BASE)) == S.RTR_BASE
+    assert all(any(S.decode(i).weights) for i in range(0, S.SPACE_SIZE, S.SPACE_SIZE // S.N_SCORE))
+    assert all(any(S.decode(int(i)).weights) for i in S.sample(20000, 9))
     ids = S.sample(5000, 2)
     assert len(set(ids.tolist())) == 5000
 
@@ -59,6 +61,14 @@ def test_simulate_costs_and_whole_shares(tmp_path):
     s = S.Strategy(**{**S.RTR_BASE.__dict__, "trend": True, "idle": "spy"})
     z = S.simulate(P, s, "2012-01-01", "2018-12-31")
     assert np.allclose(z["r"], 0) and z["trades"] == 0
+
+
+def test_parked_spy_never_levers_the_account(tmp_path):
+    P = S.Panel(_panel(tmp_path / "p.npz", 0.0, 2))
+    s = S.Strategy(**{**S.RTR_BASE.__dict__, "idle": "spy", "cash_buffer": 0.0, "n": 20, "label": "any", "min_conf": "none",
+                      "min_upside": None})
+    r = S.simulate(P, s, "2012-01-01", "2018-12-31", "daily")
+    assert r["invested"] <= 1.0 + 1e-9
 
 
 def test_point_in_time_grid_includes_rebalances(tmp_path):

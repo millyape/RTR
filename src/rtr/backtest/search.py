@@ -57,6 +57,9 @@ SPACE = {
     "hold_buffer": (False, True),                 # keep a holding while it ranks in the top 2n
     "freq": ("quarterly", "semiannual"),
 }
+_ZERO = 0
+for _f in SCORE_FEATURES:
+    _ZERO = _ZERO * len(SCORE_GRID[_f]) + SCORE_GRID[_f].index(0)
 N_SCORE = math.prod(len(v) for v in SCORE_GRID.values()) - 1      # all-zero score excluded
 SPACE_SIZE = N_SCORE * math.prod(len(v) for v in SPACE.values())
 LABEL_CODE = {"NO VERDICT": 0, "OVERVALUED": 1, "FAIR": 2, "UNDERVALUED": 3}
@@ -80,7 +83,7 @@ class Strategy:
     freq: str
 
     def describe(self) -> str:
-        sc = " + ".join(f"{w:g}*{f}" for f, w in zip(SCORE_FEATURES, self.weights) if w)
+        sc = " + ".join(f"{w:g}*{f}" for f, w in zip(SCORE_FEATURES, self.weights) if w) or "nothing (ticker order A-Z)"
         flt = [f"verdict {self.label}"]
         if self.min_conf != "none":
             flt.append(f"confidence >= {self.min_conf}")
@@ -103,7 +106,7 @@ def decode(i: int) -> Strategy:
         opts = SPACE[k]
         i, r = divmod(i, len(opts))
         vals[k] = opts[r]
-    s = i + 1                                   # skip the all-zero score
+    s = i if i < _ZERO else i + 1               # skip the all-zero score (no signal)
     w = []
     for f in reversed(SCORE_FEATURES):
         opts = SCORE_GRID[f]
@@ -117,13 +120,18 @@ def encode(s: Strategy) -> int:
     i = 0
     for f, w in zip(SCORE_FEATURES, s.weights):
         i = i * len(SCORE_GRID[f]) + SCORE_GRID[f].index(w)
-    i -= 1
+    if i == _ZERO:
+        raise ValueError("all-zero score is not part of the search space")
+    i = i if i < _ZERO else i - 1
     d = asdict(s)
     for k in SPACE:
         i = i * len(SPACE[k]) + SPACE[k].index(d[k])
     return i
 
 
+CONTROL_NO_SIGNAL = Strategy(weights=(0,) * len(SCORE_FEATURES), label="any", min_conf="none", min_upside=None,
+                             excl_red=False, mom_filter=False, trend=False, n=20, weighting="equal", idle="spy",
+                             cash_buffer=0.0, hold_buffer=False, freq="semiannual")   # first 20 tickers A-Z: no signal at all
 RTR_BASE = Strategy(weights=(1, 0, 0, 0, 0, 0, 0), label="under", min_conf="MEDIUM", min_upside=0.15, excl_red=True,
                     mom_filter=False, trend=False, n=6, weighting="equal", idle="cash", cash_buffer=0.10,
                     hold_buffer=False, freq="quarterly")
@@ -374,7 +382,8 @@ def simulate(P: Panel, s: Strategy, start: str, end: str, kind: str = "monthly",
             target_spy = 0.0
             if s.idle == "spy" and risk_on:
                 target_spy = max(1 - s.cash_buffer - sum(w.values()), 0.0)
-            if abs(target_spy - w_spy) > 0.05 or (target_spy == 0 and w_spy > 0):
+            over = sum(w.values()) + w_spy > 1 - s.cash_buffer + 1e-9      # stock buys were paid from parked SPY
+            if abs(target_spy - w_spy) > 0.05 or (target_spy == 0 and w_spy > 0) or (over and w_spy > target_spy):
                 v = abs(target_spy - w_spy) * nav
                 cost += costs.commission(v) + prop * v
                 trades += 1
@@ -562,12 +571,13 @@ def finalize(panel_path: Path, results_path: Path, out_dir: Path, n_finalists: i
     # 4) hold-out: daily grid, finalists + current RTR rules + best-by-2012-2021, run ONCE
     end = P.days[-1]
     hold = []
-    for label, s in ([("RTR current rules", RTR_BASE), ("best 2012-2021 IR", best)]
+    for label, s in ([("RTR current rules", RTR_BASE), ("CONTROL: no signal, first 20 tickers A-Z", CONTROL_NO_SIGNAL),
+                      ("best 2012-2021 IR", best)]
                      + [(f"finalist {k + 1}", decode(i)) for k, i in enumerate(finalists)]):
         full = simulate(P, s, TRAIN[0], end, "daily", record=True)
         h = simulate(P, s, HOLDOUT[0], end, "daily", record=True)
         rt = _random_test(P, s, h, n_random)
-        hold.append({"name": label, "rules": s.describe(), "id": encode(s),
+        hold.append({"name": label, "rules": s.describe(), "id": None if s == CONTROL_NO_SIGNAL else encode(s),
                      "full_2012_now": perf(full["r"], full["spy"], 252),
                      "train": perf(*_slice(full, TRAIN), 252), "validation": perf(*_slice(full, VALID), 252),
                      "holdout": perf(h["r"], h["spy"], 252), "holdout_trades": h["trades"], "holdout_fees_eur": h["fees"],
