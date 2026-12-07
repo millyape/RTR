@@ -23,6 +23,11 @@ def main(argv=None):
     p = sub.add_parser("sync-backtest"); p.add_argument("--list", default="sp100"); p.add_argument("--pause", type=float, default=75.0)
     p = sub.add_parser("backtest"); p.add_argument("--list", default="sp100"); p.add_argument("--start", default="2012-01-01")
     p.add_argument("--end"); p.add_argument("--random", type=int, default=200); p.add_argument("--no-open", action="store_true")
+    p = sub.add_parser("search", help="generate and test many strategies (training 2012-2018, validation 2019-2021, hold-out 2022+)")
+    p.add_argument("--list", default="sp100"); p.add_argument("--n", type=int, default=1_000_000)
+    p.add_argument("--workers", type=int, default=0); p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--step", default="all", choices=["all", "panel", "search", "final"])
+    p.add_argument("--random", type=int, default=1000); p.add_argument("--no-open", action="store_true")
     p = sub.add_parser("ingest-fluere"); p.add_argument("files", nargs="+")
     p = sub.add_parser("universe"); p.add_argument("--limit", type=int, default=20)
     p = sub.add_parser("paper-open"); p.add_argument("--start", required=True)
@@ -97,6 +102,31 @@ def main(argv=None):
             if not a.no_open:
                 import webbrowser
                 webbrowser.open(out_html.resolve().as_uri())
+    elif a.cmd == "search":
+        import os
+        from importlib.resources import files
+
+        from rtr.backtest import search as S
+        out = r.s.reports_dir / "search"
+        out.mkdir(parents=True, exist_ok=True)
+        panel = out / "panel.npz"
+        if a.step in ("all", "panel"):
+            txt = files("rtr.universe.lists").joinpath(f"{a.list}.txt").read_text()
+            tickers = [t for line in txt.splitlines() if not line.startswith("#") for t in line.split()]
+            data = r.backtest_data(tickers)
+            print(f"universe: {len(data.prices)} names", flush=True)
+            S.build_panel(data, date(2012, 1, 1), data.spy["px_date"].max(), out, log=lambda m: print(m, flush=True))
+        if a.step in ("all", "search"):
+            w = a.workers or max((os.cpu_count() or 2) - 1, 1)
+            S.run_search(panel, out, a.n, w, a.seed, log=lambda m: print(m, flush=True))
+        if a.step in ("all", "final"):
+            res = S.finalize(panel, out / "results.npz", out, n_random=a.random, log=lambda m: print(m, flush=True))
+            html = out / "search.html"
+            html.write_text(S.page(res))
+            print("page:", html)
+            if not a.no_open:
+                import webbrowser
+                webbrowser.open(html.resolve().as_uri())
     elif a.cmd == "ingest-fluere":
         for f in a.files:
             print(f, "observations:", r.ingest_fluere(f))
