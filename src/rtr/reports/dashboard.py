@@ -226,6 +226,51 @@ svg text{fill:#c8c8c8;font-size:11px;font-family:inherit}
 .kpi{background:var(--panel2);border:1px solid var(--line);padding:6px 8px}
 .kpi .k{color:var(--amb);font-size:13px} .kpi .v{font-size:20px;font-weight:500;margin-top:2px}
 .legend span{margin-right:12px} .legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:4px}
+
+/* ---- terminal look (reference 1) ---- */
+body{font:500 18px/1.38 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.035em;background:#000}
+.wrap{padding:6px 8px}
+.qbar{background:#000;padding:4px 6px 2px}
+.qbar .r1,.qbar .r2{display:flex;align-items:baseline;gap:26px;white-space:nowrap;overflow:hidden}
+.qbar .sym{font-size:38px;color:#fff;background:#000;border-left:10px solid #3d8bff;padding-left:6px}
+.qbar .cur{font-size:34px;color:#bbb}
+.qbar .last{font-size:40px} .qbar .chg{font-size:40px}
+.qbar .r2{font-size:30px} .qbar .r2 .lab{color:var(--amb);margin-right:10px}
+.qbar .bidask{font-size:34px;color:#ddd}
+.menubar{display:flex;align-items:stretch;margin-top:4px;font-size:30px}
+.menubar .eq{background:var(--amb);color:#000;padding:2px 12px;min-width:380px}
+.menubar .m{background:#c0281e;color:#fff;padding:2px 14px;border-left:3px solid #000;cursor:pointer;white-space:nowrap}
+.menubar .m i{font-style:normal;font-size:22px;margin-right:6px}
+.menubar .fill{background:#c0281e;flex:1;color:#fff;text-align:right;padding:2px 14px;border-left:3px solid #000}
+.opts{display:flex;align-items:center;gap:18px;padding:4px 6px;font-size:26px;background:#000;white-space:nowrap;overflow:hidden}
+.opts .n{font-size:18px;color:#ddd} .opts .adj{background:#d9d9d9;color:#000;padding:0 8px;font-weight:700;font-size:20px}
+.opts .co{color:#4aa8ff} .opts .lab{color:var(--amb)} .opts .box{background:var(--amb);color:#000;padding:0 10px}
+.opts .boxw{background:var(--amb);color:#000;padding:0 60px 0 10px}
+.ftabs{display:flex;gap:0;background:#000;padding-top:2px;overflow-x:auto}
+.ftab{background:#333;color:#d6d6d6;padding:3px 26px 3px 18px;font-size:24px;margin-right:4px;cursor:pointer;white-space:nowrap;
+ clip-path:polygon(0 0,calc(100% - 12px) 0,100% 100%,0 100%)}
+.ftab:hover{background:#444} .ftab.on{background:#bdbdbd;color:#111}
+.ftab i{font-style:normal;font-size:17px;margin-right:6px}
+.stabs{display:flex;gap:30px;background:#c9c9c9;padding:2px 10px;font-size:24px;color:#333}
+.stabs span{cursor:pointer;padding:0 10px} .stabs span.on{background:#2f7de1;color:#fff}
+.stabs i{font-style:normal;font-size:17px;margin-right:6px}
+table.bt{border-collapse:collapse;width:100%;font-size:24px;background:#000}
+table.bt th{background:#1f1f1f;color:#e8e8e8;font-weight:500;padding:3px 10px;text-align:center;border-left:2px solid #3a3a3a}
+table.bt th:first-child{text-align:left;border-left:0;white-space:nowrap}
+table.bt td{padding:2px 10px;text-align:right;color:#f2f2f2;white-space:nowrap}
+table.bt td.v{border-left:2px solid #2e2e2e}
+table.bt td.p{padding-left:4px}
+table.bt td.lab{text-align:left;color:#f2f2f2;padding-left:6px}
+table.bt td.ic{width:36px;text-align:center;color:#3d8bff;padding:0 4px}
+table.bt tr.sec td{color:var(--amb)} table.bt tr td.ic{color:#3d8bff!important} table.bt tr.sec td.lab{color:var(--amb)}
+table.bt tr.child td.lab{padding-left:46px}
+table.bt tr:hover td{background:#141a26}
+table.bt .tri{display:inline-block;width:26px;color:#ddd;font-size:18px}
+.bt-wrap{border:2px solid #444;border-top:0;overflow-x:auto}
+.newsbar{background:#0b1a55;margin-top:8px;padding:4px 10px;font-size:26px;color:var(--amb2);border-top:3px solid #1e3c9c}
+.newsbar div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .newsbar .src{color:#ff9a00;display:inline-block;width:80px}
+.newsbar .tm{color:#ffbf5f;display:inline-block;width:110px}
+.bars-ic{font-size:18px;letter-spacing:-2px}
 </style></head><body>
 <div class="top"><span class="brand">RTR</span><span id="tks"></span><span class="sp"></span>
 <span class="mut" id="gen"></span></div>
@@ -239,7 +284,7 @@ const fp=(x,d=1,sign=true)=>x==null||isNaN(x)?'–':(sign&&x>0?'+':'')+(x*100).t
 const fM=x=>x==null?'–':fm(x/1e6,1);
 const big=x=>x==null?'–':Math.abs(x)>=1e12?fm(x/1e12,2)+'T':Math.abs(x)>=1e9?fm(x/1e9,2)+'B':Math.abs(x)>=1e6?fm(x/1e6,1)+'M':fm(x,0);
 const cls=x=>x==null?'':x>0?'pos':x<0?'neg':'';
-let cur=null, curTab='ov';
+let cur=null, curTab='is';
 $('#gen').textContent=`as of ${D.as_of} · built ${D.generated} · RTR ${D.version} · research output, not investment advice`;
 
 function tickers(){
@@ -330,26 +375,34 @@ function growthChart(){
 }
 
 /* ---------- company ---------- */
-const TABS=[['ov','Overview'],['ks','Key Stats'],['is','I/S'],['bs','B/S'],['cf','C/F'],['ra','Ratios'],['va','Valuation'],['co','Consensus'],['fo','Forensics'],['rp','Report']];
+const TABS=[['ks','Key Stats'],['is','I/S'],['bs','B/S'],['cf','C/F'],['ra','Ratios'],['va','Valuation'],['co','Consensus'],['fo','Forensics'],['ov','Charts'],['rp','Report']];
+let subMode='val';
 function company(c){
-  const q=c.quote||{};const chg=q.prev?q.close-q.prev:null;
-  $('#app').innerHTML=`<div class="quote"><span class="sym">${c.ticker} <span class="mut" style="font-size:14px">US</span></span>
-   <span class="px ${cls(chg)}">${fm(q.close)}</span><span class="${cls(chg)}" style="font-size:18px">${chg==null?'':(chg>0?'+':'')+fm(chg)} (${fp(q.prev?q.close/q.prev-1:null,2)})</span>
-   <span class="kv"><span>O</span>${fm(q.open)}</span><span class="kv"><span>H</span>${fm(q.high)}</span><span class="kv"><span>L</span>${fm(q.low)}</span>
-   <span class="kv"><span>Vol</span>${big(q.volume)}</span><span class="kv"><span>52w</span>${fm(q.lo52)} – ${fm(q.hi52)}</span>
-   <span class="kv"><span>Mkt cap</span>${big(c.market?.market_cap)}</span><span class="mut">close ${q.date||'–'} · ${q.provider||''}</span></div>
-  <div class="fbar"><span class="l">${c.ticker} US Equity</span><span class="r">Financial Analysis</span></div>
-  <div class="sub"><span>${esc(c.name)}</span><span>Periods <b>${(c.is?.periods||[]).length}</b> Annual</span><span>Cur <b>USD</b></span><span>SEC XBRL, as filed point-in-time ${c.as_of}</span>
-   <span>DQ <span class="badge ${c.dq?.status}">${c.dq?.status}</span></span></div>
-  <div class="tabs">${TABS.map(([k,l],i)=>`<span class="tab ${k===curTab?'on':''}" data-k="${k}" onclick="tab('${k}')"><i>${i+1})</i>${l}</span>`).join('')}</div>
+  const q=c.quote||{};const chg=q.prev?q.close-q.prev:null;const up=chg!=null&&chg>=0;
+  const col=chg==null?'#fff':up?'#4af6c3':'#ff433d';
+  $('#app').innerHTML=`<div class="qbar"><div class="r1"><span class="sym">${c.ticker} US</span><span class="cur">$</span>
+   <span class="last" style="color:${col}">${chg==null?'':up?'↑':'↓'} ${fm(q.close)}</span><span class="chg" style="color:${col}">${chg==null?'':(up?'+':'')+fm(chg)}</span>
+   <span class="bidask">52w ${fm(q.lo52)} / ${fm(q.hi52)}</span></div>
+   <div class="r2"><span><span class="lab">At</span>${q.date||'–'} d</span><span><span class="lab">Vol</span>${q.volume!=null?Number(q.volume).toLocaleString('en-US'):'–'}</span>
+   <span><span class="lab">O</span>${fm(q.open)}</span><span><span class="lab">H</span>${fm(q.high)}</span><span><span class="lab">L</span>${fm(q.low)}</span>
+   <span><span class="lab">Mkt cap</span>${big(c.market?.market_cap)}</span></div></div>
+  <div class="menubar"><span class="eq">${c.ticker} US Equity</span><span class="m" onclick="go(null)"><i>96)</i>Watchlist</span>
+   <span class="m" onclick="tab('rp')"><i>97)</i>Report</span><span class="m" onclick="tab('va')"><i>98)</i>Valuation</span><span class="fill">Financial Analysis</span></div>
+  <div class="opts"><span class="n">39)</span><span class="adj">ADJ</span><span class="co">${esc(c.name)}</span><span class="lab">SEC XBRL</span>
+   <span class="lab">Periods</span><span class="box">${(c.is?.periods||[]).length}</span><span class="boxw">Annuals</span>
+   <span class="lab">Cur</span><span class="box">USD</span><span class="lab">DQ</span><span class="box" style="background:${c.dq?.status==='ok'?'#4af6c3':c.dq?.status==='error'?'#ff433d':'#ffd54a'}">${(c.dq?.status||'').toUpperCase()}</span></div>
+  <div class="ftabs">${TABS.map(([k,l],i)=>`<span class="ftab ${k===curTab?'on':''}" data-k="${k}" onclick="tab('${k}')"><i>${i+1})</i>${l}</span>`).join('')}</div>
+  <div id="stabs"></div>
   <div id="panes"></div>
-  <div class="ticker">${(c.dq?.issues||[]).slice(0,4).map(i=>`<div>DQ &nbsp; ${esc(i.severity.toUpperCase())} &nbsp; ${esc(i.check)}: ${esc(i.detail)} ${i.period_end?'('+i.period_end+')':''}</div>`).join('')||'<div>DQ &nbsp; no data-quality issues</div>'}
-   ${(c.forensics?.flags||[]).slice(0,3).map(f=>`<div>FLAG &nbsp; ${esc(f)}</div>`).join('')}</div>`;
+  <div class="newsbar">${(c.dq?.issues||[]).slice(0,3).map(i=>`<div><span class="src">DQ</span><span class="tm">${esc(i.period_end||c.as_of)}</span>*${esc(i.check.toUpperCase())}: ${esc(i.detail)}</div>`).join('')}
+   ${(c.forensics?.flags||[]).slice(0,2).map(f=>`<div><span class="src">FX</span><span class="tm">${esc(c.as_of)}</span>*${esc(f.toUpperCase())}</div>`).join('')}
+   ${c.cons?`<div><span class="src">CF</span><span class="tm">${esc((c.cons.ratings_as_of||''))}</span>*${c.cons.n_analysts?fm(c.cons.n_analysts,0):'?'} ANALYSTS · MEAN TARGET ${fm(c.cons.mean_target)} · ${esc(c.cons.consensus_label||'')} · REV CAGR ${fp(c.cons.revenue_cagr)} ${esc(c.cons.window||'')}</div>`:''}
+   ${!(c.dq?.issues||[]).length&&!(c.forensics?.flags||[]).length&&!c.cons?'<div><span class="src">DQ</span>*NO DATA-QUALITY ISSUES</div>':''}</div>`;
   window._c=c;tab(curTab);
 }
-function tab(k){curTab=k;document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.k===k));const c=window._c;
-  const f={ov,ks,is:()=>fin(c.is,['revenue','gross_profit','operating_income','net_income'],'revenue'),bs:()=>fin(c.bs,['total_assets','total_liabilities','equity']),
-   cf:()=>fin(c.cf,['cfo','fcf']),ra:()=>fin(c.ratios,[]),va,co,fo,rp:()=>`<div class="report">${c.report}</div>`}[k];
+function tab(k){curTab=k;document.querySelectorAll('.ftab').forEach(e=>e.classList.toggle('on',e.dataset.k===k));
+  $('#stabs').innerHTML=['is','bs','cf'].includes(k)?`<div class="stabs">${[['val','By Value'],['pct','% of Revenue'],['yoy','YoY Growth']].map(([m,l],i)=>`<span class="${m===subMode?'on':''}" onclick="subMode='${m}';tab('${k}')"><i>${11+i})</i>${l}</span>`).join('')}</div>`:'';const c=window._c;
+  const f={ov,ks,is:()=>bt(c.is,IS_G,c.is),bs:()=>bt(c.bs,BS_G,c.is),cf:()=>bt(c.cf,CF_G,c.is),ra:()=>bt(c.ratios,RA_G,null),va,co,fo,rp:()=>`<div class="report">${c.report}</div>`}[k];
   $('#panes').innerHTML=c.status!=='ok'&&k!=='rp'&&k!=='ov'?`<div class="report"><p class="neg">Insufficient data for this company: ${esc((c.dq?.issues||[]).map(i=>i.detail).join('; '))}</p></div>`:f(c);
 }
 function ov(c){
@@ -397,6 +450,25 @@ function fin(t,hl,pctOf){
   return `<div class="scroll"><table class="fin"><tr><th>${t.rows[0]?.kind==='pct'||t.rows[0]?.kind==='x'?'Ratio':'In millions of USD except per share'}</th>${t.periods.map(p=>`<th colspan="${base?2:1}">${p.slice(0,4)} Y<br><span class="mut">${p}</span></th>`).join('')}</tr>
   ${t.rows.map(r=>`<tr class="${hl.includes(r.key)?'hl':''}"><td>${r.label}</td>${r.values.map((v,i)=>`<td>${fmtv(r,v)}</td>${base?`<td class="pc">${v!=null&&base.values[i]&&r.kind==='m'?(v/base.values[i]*100).toFixed(1)+'%':''}</td>`:''}`).join('')}</tr>`).join('')}</table></div>
   ${miniCharts(t,hl)}`;
+}
+const IS_G=[['revenue',['cost_of_revenue','gross_profit']],['operating_income',['sga','rnd']],['net_income',['interest_expense','pretax_income','income_tax']],['eps_diluted',['shares_diluted']],['dna',['sbc']]];
+const BS_G=[['total_assets',['cash','short_term_investments','receivables','inventory','current_assets']],['total_liabilities',['current_liabilities','short_term_debt','long_term_debt']],['equity',['liabilities_and_equity']]];
+const CF_G=[['cfo',['capex']],['fcf',[]],['dividends_paid',['buybacks']]];
+const RA_G=[['operating_margin',['gross_margin','net_margin','fcf_margin']],['roic',['roe','roa','incremental_roic']],['revenue_growth',['share_dilution','sbc_to_revenue','payout_ratio']],['interest_coverage',['net_debt','cash_conversion']]];
+function bt(t,groups,ist){
+  if(!t?.periods.length)return '<p class="mut">No data.</p>';
+  const R=k=>t.rows.find(r=>r.key===k);const rev=ist?ist.rows.find(r=>r.key==='revenue'):null;const n=t.periods.length;
+  const fv=(r,v)=>v==null?'—':r.kind==='pct'?(v*100).toFixed(1)+'%':r.kind==='x'?fm(v,2)+'x':r.kind==='ps'?fm(v,2):fm(v/1e6,1);
+  const second=(r,i)=>{const v=r.values[i];if(v==null||r.kind==='pct'||r.kind==='x')return '';
+    if(subMode==='yoy'){const p=r.values[i-1];return p?((v/p-1)*100).toFixed(1)+'%':''}
+    if(r.kind!=='m'||!rev||!rev.values[i])return '';return (v/rev.values[i]*100).toFixed(1)+'%'};
+  const row=(r,sec)=>`<tr class="${sec?'sec':'child'}"><td class="ic"><span class="bars-ic">▁▃▅</span></td><td class="lab">${sec?'<span class="tri">▾</span>':''}${r.label}</td>${r.values.map((v,i)=>`<td class="v">${subMode==='pct'&&r.kind==='m'&&rev?(second(r,i)||'—'):fv(r,v)}</td><td class="p">${subMode==='val'?second(r,i):subMode==='yoy'?second(r,i):''}</td>`).join('')}</tr>`;
+  let body='',used=new Set();
+  for(const [k,kids] of groups){const r=R(k);if(!r)continue;used.add(k);body+=row(r,true);for(const c of kids){const x=R(c);if(x){used.add(c);body+=row(x,false)}}}
+  for(const r of t.rows)if(!used.has(r.key))body+=row(r,true);
+  const unit=t.rows[0]?.kind==='pct'||t.rows[0]?.kind==='x'?'Ratios':'In Millions of USD except Per Share';
+  return `<div class="bt-wrap"><table class="bt"><tr><th colspan="2">${unit}</th>${t.periods.map(p=>`<th colspan="2">${p.slice(0,4)} Y</th>`).join('')}</tr>
+   <tr><th colspan="2">12 Months Ending</th>${t.periods.map(p=>`<th colspan="2">${p.slice(5,7)}/${p.slice(8,10)}/${p.slice(0,4)}</th>`).join('')}</tr>${body}</table></div>`;
 }
 function miniCharts(t,keys){const rs=t.rows.filter(r=>keys.includes(r.key)).slice(0,2);if(!rs.length)return '';
   return `<div class="grid2">${rs.map(r=>`<div class="card"><h4>${r.label}</h4>${bars({labels:t.periods.map(p=>p.slice(0,4)),values:r.values.map(v=>v==null?null:Math.max(v,0)),fmt:v=>big(v),h:Math.max(150,t.periods.length*22),color:'#4f9dff'})}</div>`).join('')}</div>`}
