@@ -128,19 +128,19 @@ class Rtr:
         return res
 
     def dashboard(self, tickers: list[str] | None = None, as_of: date | None = None) -> Path:
-        from rtr.reports.dashboard import build
+        from rtr.reports.dashboard import build, company_payload
         as_of = as_of or date.today()
         if not tickers:
             tickers = [r[0] for r in self.wh.con.execute(
-                "SELECT subject FROM research_runs WHERE kind = 'company_analysis' GROUP BY subject ORDER BY min(started_at)").fetchall()]
-        results, prices, sources = [], {}, {}
+                "SELECT subject FROM research_runs WHERE kind = 'company_analysis' GROUP BY subject "
+                "ORDER BY min(started_at)").fetchall()]
+        spy = self.prices("SPY.US").filter(pl.col("px_date") <= as_of)
+        companies = []
         for t in tickers:
             res = self.analyze(t, as_of, write=False)
             res["ticker"] = t.upper()
-            results.append(res)
-            px = self.prices(f"{t.upper()}.US").filter(pl.col("px_date") <= as_of).tail(260)
-            prices[t.upper()] = (px["close"].to_list(), [str(d) for d in px["px_date"].to_list()])
-            sources[t.upper()] = res.pop("_sources", [])
+            px = self.prices(f"{t.upper()}.US").filter(pl.col("px_date") <= as_of)
+            companies.append(company_payload(res, px, spy, res.pop("_sources", [])))
         paper = None
         try:
             from rtr.portfolio.paper import PaperPortfolio
@@ -149,7 +149,7 @@ class Rtr:
         except Exception:  # no paper account opened yet
             paper = None
         out = self.s.reports_dir / "dashboard.html"
-        out.write_text(build(results, prices, sources, paper))
+        out.write_text(build(companies, paper))
         return out
 
     def ingest_fluere(self, path) -> int:

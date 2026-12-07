@@ -133,5 +133,8 @@ def test_dashboard_html(rtr):
     rtr.analyze("TST", as_of=date(2025, 3, 5))
     out = rtr.dashboard(as_of=date(2025, 3, 5))
     page = out.read_text()
-    assert page.startswith("<!DOCTYPE html>") and "id='d-TST'" in page and "<polyline" in page
-    assert "Intrinsic valuation (ESTIMATE)" in page and "Paper account" not in page or "Simulated only" in page
+    import os, shutil
+    if os.environ.get("RTR_KEEP_DASHBOARD"):          # manual visual check only
+        shutil.copy(out, os.environ["RTR_KEEP_DASHBOARD"])
+    assert page.startswith("<!DOCTYPE html>") and '"ticker": "TST"' in page
+    assert "Intrinsic valuation (ESTIMATE)" in page and '"histogram"' in page and '"is": {"periods"' in page

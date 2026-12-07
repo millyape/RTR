@@ -116,6 +116,10 @@ def analyze_company(facts: pl.DataFrame, *, as_of: date, sic: int | None, price:
             ev = dcf.enterprise_value(base)
             sc = dcf.scenarios(base, cs)
             mc = dcf.monte_carlo(base, cs, n=mc_draws)
+            _v = mc["_values"]
+            _lo, _hi = np.percentile(_v, [1, 99])
+            _cnt, _edges = np.histogram(np.clip(_v, _lo, _hi), bins=40)
+            mc["histogram"] = {"counts": _cnt.tolist(), "edges": _edges.tolist()}
             val = {"status": "ok", "method": "FCFF DCF, 5y growth + 5y fade, Gordon terminal",
                    "assumptions": a, "net_debt": net_debt, "ev": ev["ev"], "terminal_share": ev["terminal_share"],
                    "scenarios": sc, "monte_carlo": {k: v for k, v in mc.items() if k != "_values"},
