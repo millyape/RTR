@@ -21,6 +21,7 @@ from rtr.fundamentals.normalize import latest_shares_outstanding
 BAND = 0.15            # +/- 15% around fair value counts as FAIR
 MIN_YEARS = 3          # history years needed for a multiple to count
 MAX_YEARS = 10
+AVG_YEARS = 3          # earnings, FCF and EBIT are averaged over 3 fiscal years (normalises one-offs and cycles)
 MAX_MULTIPLE = 100.0   # a P/E or EV/EBIT above this is a one-off earnings collapse, not a valuation level
 
 
@@ -36,6 +37,7 @@ def historical_multiples(st: pl.DataFrame, metrics: pl.DataFrame, facts: pl.Data
         return {"years": 0}
     m = metrics.select(["period_end", "fcf", "net_debt"]) if "fcf" in metrics.columns else None
     rows = st.join(m, on="period_end", how="left").to_dicts() if m is not None else st.to_dicts()
+    rows = _with_averages(rows)
     obs = {"pe": [], "pfcf": [], "ev_ebit": [], "pb": []}
     detail = []
     for r in rows[-(MAX_YEARS + 1):-1] if len(rows) > 1 else []:   # exclude the latest year: it is "now"
@@ -47,7 +49,7 @@ def historical_multiples(st: pl.DataFrame, metrics: pl.DataFrame, facts: pl.Data
         if not p or not sh:
             continue
         mcap = p * sh
-        ni, fcf, ebit, eq, nd = r.get("net_income"), r.get("fcf"), r.get("operating_income"), r.get("equity"), r.get("net_debt")
+        ni, fcf, ebit, eq, nd = r.get("avg_net_income"), r.get("avg_fcf"), r.get("avg_operating_income"), r.get("equity"), r.get("net_debt")
         d = {"period_end": str(r["period_end"]), "date": str(fa), "price": p, "market_cap": mcap}
         if ni and ni > 0:
             d["pe"] = mcap / ni
@@ -68,13 +70,25 @@ def historical_multiples(st: pl.DataFrame, metrics: pl.DataFrame, facts: pl.Data
     return {"years": len(detail), "median": med, "n": {k: len(v) for k, v in obs.items()}, "history": detail}
 
 
+def _with_averages(rows: list[dict]) -> list[dict]:
+    """Add avg_<item> = mean of the last AVG_YEARS values (needs all of them, else None)."""
+    for i, r in enumerate(rows):
+        win = rows[max(0, i - AVG_YEARS + 1):i + 1]
+        for k in ("net_income", "fcf", "operating_income"):
+            vals = [w.get(k) for w in win]
+            r[f"avg_{k}"] = sum(vals) / len(vals) if len(win) == AVG_YEARS and None not in vals else None
+    return rows
+
+
 def fair_value(res: dict, hist: dict, financial: bool) -> dict:
     """Combine methods into a per-share fair-value range. Median of available methods = fair value."""
     mk = res.get("market") or {}
     shares, price = mk.get("shares_outstanding"), mk.get("price")
-    rows = res["statements"].to_dicts() if res.get("statements") is not None else []
+    st = res.get("statements")
+    if st is not None and res.get("metrics") is not None and "fcf" in res["metrics"].columns:
+        st = st.join(res["metrics"].select(["period_end", "fcf", "net_debt"]), on="period_end", how="left")
+    rows = _with_averages(st.to_dicts()) if st is not None else []
     last = rows[-1] if rows else {}
-    met = res["metrics"].to_dicts()[-1] if res.get("metrics") is not None and len(res["metrics"]) else {}
     v = res.get("valuation") or {}
     med = (hist or {}).get("median") or {}
     methods: dict[str, float] = {}
@@ -83,7 +97,8 @@ def fair_value(res: dict, hist: dict, financial: bool) -> dict:
     elif v.get("base"):
         methods["Residual income"] = v["base"]
     if shares:
-        ni, fcf, ebit, eq, nd = last.get("net_income"), met.get("fcf"), last.get("operating_income"), last.get("equity"), met.get("net_debt")
+        ni, fcf, ebit = last.get("avg_net_income"), last.get("avg_fcf"), last.get("avg_operating_income")
+        eq, nd = last.get("equity"), last.get("net_debt")
         if med.get("pe") and ni and ni > 0:
             methods["P/E vs own history"] = med["pe"] * ni / shares
         if not financial and med.get("pfcf") and fcf and fcf > 0:
@@ -95,7 +110,11 @@ def fair_value(res: dict, hist: dict, financial: bool) -> dict:
     vals = [x for x in methods.values() if x is not None and x > 0]
     if not vals:
         return {"methods": methods, "fair": None, "low": None, "high": None}
-    return {"methods": methods, "fair": statistics.median(vals), "low": min(vals), "high": max(vals),
+    regime = None
+    revs = [r.get("revenue") for r in rows[-(MAX_YEARS + 1):] if r.get("revenue")]
+    if len(revs) >= 4 and revs[0] > 0 and revs[-1] / revs[0] > 5:
+        regime = f"multiples history spans a different growth regime (revenue x{revs[-1] / revs[0]:.0f} over the window)"
+    return {"methods": methods, "fair": statistics.median(vals), "regime_note": regime, "low": min(vals), "high": max(vals),
             "price": price, "upside": (statistics.median(vals) / price - 1) if price else None}
 
 
@@ -125,6 +144,10 @@ def verdict(res: dict, fv: dict) -> dict:
     reasons.append(f"{n} methods, range {fv['low']:,.2f} – {fv['high']:,.2f}" + (f" (high/low {spread:.2f}x)" if spread else ""))
     if fo:
         reasons.append(f"forensics {fo}")
+    if fv.get("regime_note"):
+        reasons.append(fv["regime_note"])
+        conf = "LOW"
+    reasons.append(f"earnings, FCF and EBIT averaged over {AVG_YEARS} years for the multiples methods")
     if price < fv["low"]:
         reasons.append("price is below every method")
     elif price > fv["high"]:

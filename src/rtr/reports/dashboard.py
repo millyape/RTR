@@ -556,7 +556,7 @@ function fvBlock(c){const f=c.fv||{},px=c.quote?.close,vd=c.verdict||{};const ms
   <table class="fin"><tr><th>Method (ESTIMATE)</th><th>Value / share</th><th>vs price</th></tr>${ms.map(([k,x])=>`<tr><td>${esc(k)}</td><td>${fm(x)}</td><td class="${cls(px&&x?x/px-1:null)}">${fp(px&&x?x/px-1:null)}</td></tr>`).join('')}
   <tr class="hl"><td>Fair value (median of methods)</td><td>${fm(f.fair)}</td><td class="${cls(f.upside)}">${fp(f.upside)}</td></tr></table>
   <ul>${(vd.reasons||[]).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
-  ${c.mult?.median?`<p class="mut">Own-history medians over ${c.mult.years} annual reports: P/E ${fm(c.mult.median.pe,1)} · P/FCF ${fm(c.mult.median.pfcf,1)} · EV/EBIT ${fm(c.mult.median.ev_ebit,1)} · P/B ${fm(c.mult.median.pb,1)}. Each measured on the day the report became public, with the share count on file then.</p>`:''}</div>`}
+  ${c.mult?.median?`<p class="mut">Own-history medians over ${c.mult.years} annual reports: P/E ${fm(c.mult.median.pe,1)} · ${c.val?.scenarios?`P/FCF ${fm(c.mult.median.pfcf,1)} · EV/EBIT ${fm(c.mult.median.ev_ebit,1)}`:`P/B ${fm(c.mult.median.pb,2)}`} (on 3-year average earnings). Each measured on the day the report became public, with the share count on file then.</p>`:''}</div>`}
 function va(c){const v=c.val||{},a=v.assumptions||{},px=c.quote?.close;
   if(!v.scenarios)return fvBlock(c)+`<div class="report"><h3>${esc(v.method||'Valuation')}</h3><p>${v.base!=null?'Value per share: <b>'+fm(v.base)+'</b> vs price '+fm(px):esc(v.reason||'')}</p>${v.cost_of_equity?'<p>Cost of equity '+fp(v.cost_of_equity,1,false)+'</p>':''}</div>`;
   const mc=v.monte_carlo?.percentiles||{};
