@@ -117,7 +117,7 @@ class PriceProvider:
         token = token or self._tiingo_key
         if not token:
             raise ProviderError("RTR_TIINGO_KEY not set")
-        resp = self.http.get(f"https://api.tiingo.com/tiingo/daily/{ticker.lower()}/prices",
+        resp = self.http.get(f"https://api.tiingo.com/tiingo/daily/{ticker.lower().replace('.', '-')}/prices",
                              params={"startDate": start}, headers={"Authorization": f"Token {token}"})
         self.wh.record_snapshot(resp.sha256, "tiingo", resp.url, resp.fetched_at, resp.snapshot_path)
         return self.wh.insert_df("prices", parse_tiingo_daily(resp.json(), f"{ticker.upper()}.US", resp.sha256))

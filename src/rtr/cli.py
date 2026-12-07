@@ -20,6 +20,9 @@ def main(argv=None):
     p = sub.add_parser("sync-prices"); p.add_argument("tickers", nargs="+"); p.add_argument("--provider", default="tiingo", choices=["tiingo", "stooq", "alphavantage"])
     p = sub.add_parser("analyze"); p.add_argument("tickers", nargs="+"); p.add_argument("--as-of")
     p = sub.add_parser("dashboard"); p.add_argument("tickers", nargs="*"); p.add_argument("--no-open", action="store_true")
+    p = sub.add_parser("sync-backtest"); p.add_argument("--list", default="sp100"); p.add_argument("--pause", type=float, default=75.0)
+    p = sub.add_parser("backtest"); p.add_argument("--list", default="sp100"); p.add_argument("--start", default="2012-01-01")
+    p.add_argument("--end"); p.add_argument("--random", type=int, default=200); p.add_argument("--no-open", action="store_true")
     p = sub.add_parser("ingest-fluere"); p.add_argument("files", nargs="+")
     p = sub.add_parser("universe"); p.add_argument("--limit", type=int, default=20)
     p = sub.add_parser("paper-open"); p.add_argument("--start", required=True)
@@ -60,6 +63,40 @@ def main(argv=None):
         if not a.no_open:
             import webbrowser
             webbrowser.open(out.resolve().as_uri())
+    elif a.cmd in ("sync-backtest", "backtest"):
+        from importlib.resources import files
+        txt = files("rtr.universe.lists").joinpath(f"{a.list}.txt").read_text()
+        tickers = [t for line in txt.splitlines() if not line.startswith("#") for t in line.split()]
+        if a.cmd == "sync-backtest":
+            if not r.wh.count("securities"):
+                r.sync_universe()
+            r.sync_macro()
+            for t in ("SPY",):
+                r.sync_prices(t, "tiingo")
+            out = r.sync_backtest_universe(tickers, pause_s=a.pause)
+            print(json.dumps({"done": len(out["done"]), "failed": out["failed"]}, indent=2))
+        else:
+            from rtr.backtest.report import evaluate, page
+            data = r.backtest_data(tickers)
+            print(f"backtest universe: {len(data.prices)} of {len(tickers)} names have SEC facts and >=500 days of prices")
+            end = date.fromisoformat(a.end) if a.end else data.spy["px_date"].max()
+            res = evaluate(data, date.fromisoformat(a.start), end, n_random=a.random,
+                           progress=lambda d: print("rebalance", d, flush=True))
+            out_json = r.s.reports_dir / "backtest.json"
+            out_json.write_text(json.dumps(res, default=str))
+            out_html = r.s.reports_dir / "backtest.html"
+            out_html.write_text(page(res))
+            for sgm in res["segments"]:
+                st = sgm["strategy"]
+                print(f"{sgm['segment']:<11} {sgm['start']}..{sgm['end']}  strat {st['cumulative_return']:+.1%}  "
+                      f"SPY(EUR) {sgm['spy_eur']['cumulative_return']:+.1%}  EW {sgm['equal_weight']['cumulative_return']:+.1%}  "
+                      f"maxDD {st['max_drawdown']:.1%}  trades {sgm['trades']}")
+            if res["random_test"]:
+                print("random-portfolio percentile:", round(res["random_test"]["percentile"], 3))
+            print("page:", out_html)
+            if not a.no_open:
+                import webbrowser
+                webbrowser.open(out_html.resolve().as_uri())
     elif a.cmd == "ingest-fluere":
         for f in a.files:
             print(f, "observations:", r.ingest_fluere(f))

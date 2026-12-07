@@ -22,6 +22,12 @@ from rtr.warehouse.store import Warehouse
 from rtr.core.settings import Settings, load_settings
 
 
+# Successor CIK -> predecessor CIKs whose filings carry the same business's history.
+# 2115436 ExxonMobil Holdings Corp took over the XOM ticker from Exxon Mobil Corp (CIK 34088), as seen in
+# SEC company_tickers_exchange.json on 2026-12-07.
+CIK_PREDECESSORS: dict[int, list[int]] = {2115436: [34088]}
+
+
 class Rtr:
     def __init__(self, settings: Settings | None = None, transport=None):
         self.s = settings or load_settings()
@@ -48,13 +54,23 @@ class Rtr:
 
     def resolve(self, ticker: str) -> dict:
         df = self.wh.query("SELECT * FROM securities WHERE ticker = ? ORDER BY ingested_at DESC LIMIT 1", [ticker.upper()])
+        if df.is_empty() and "." in ticker:   # SEC lists class shares with a dash (BRK-B)
+            df = self.wh.query("SELECT * FROM securities WHERE ticker = ? ORDER BY ingested_at DESC LIMIT 1",
+                               [ticker.upper().replace(".", "-")])
         if df.is_empty():
             raise ProviderError(f"{ticker} not in universe: run `rtr sync-universe` first")
         return df.row(0, named=True)
 
+    def facts_for(self, sec: dict) -> pl.DataFrame:
+        """XBRL facts of the filer plus any predecessor filer (e.g. after a holding-company reorganisation)."""
+        ciks = [sec["cik"], *CIK_PREDECESSORS.get(sec["cik"], [])]
+        return self.wh.query(f"SELECT * FROM xbrl_facts WHERE cik IN ({','.join('?' * len(ciks))})", ciks)
+
     def sync_company(self, ticker: str) -> dict:
         sec = self.resolve(ticker)
         cik = sec["cik"]
+        for pred in CIK_PREDECESSORS.get(cik, []):
+            self._health("sec", lambda p=pred: self.sec().sync_company_facts(p))
         meta = self._health("sec", lambda: self.sec().sync_submissions(cik))
         n = self._health("sec", lambda: self.sec().sync_company_facts(cik))
         self.wh.con.execute("UPDATE securities SET sic = ?, sic_description = ?, fiscal_year_end = ? WHERE cik = ?",
@@ -89,7 +105,7 @@ class Rtr:
     def analyze(self, ticker: str, as_of: date | None = None, write: bool = True) -> dict:
         as_of = as_of or date.today()
         sec = self.resolve(ticker)
-        facts = self.wh.query("SELECT * FROM xbrl_facts WHERE cik = ?", [sec["cik"]])
+        facts = self.facts_for(sec)
         sym = f"{ticker.upper()}.US"
         px = self.prices(sym).filter(pl.col("px_date") <= as_of)
         price = price_date = None
@@ -161,6 +177,46 @@ class Rtr:
         out = self.s.reports_dir / "dashboard.html"
         out.write_text(build(companies, paper))
         return out
+
+    def sync_backtest_universe(self, tickers: list[str], pause_s: float = 75.0, log=print) -> dict:
+        """Fill SEC facts + Tiingo prices for a list. Tiingo's free tier is rate-limited per hour, so this
+        waits `pause_s` between price downloads and skips tickers that already have recent prices."""
+        import time
+        done, failed = [], {}
+        for i, t in enumerate(tickers, 1):
+            try:
+                have = self.wh.query("SELECT count(*) AS n, max(px_date) AS last FROM prices WHERE symbol = ?",
+                                     [f"{t.upper()}.US"])
+                if not self.wh.query("SELECT 1 FROM xbrl_facts f JOIN securities s ON f.cik = s.cik "
+                                     "WHERE s.ticker = ? LIMIT 1", [t.upper()]).height:
+                    self.sync_company(t)
+                if have["n"][0] < 1000:
+                    self.sync_prices(t, "tiingo")
+                    time.sleep(pause_s)
+                done.append(t)
+                log(f"[{i}/{len(tickers)}] {t} ok")
+            except Exception as e:  # keep going; report at the end
+                failed[t] = str(e)[:200]
+                log(f"[{i}/{len(tickers)}] {t} FAILED: {str(e)[:120]}")
+        return {"done": done, "failed": failed}
+
+    def backtest_data(self, tickers: list[str]):
+        from rtr.backtest.engine import Data
+        facts, sic, prices, names = {}, {}, {}, {}
+        for t in tickers:
+            try:
+                sec = self.resolve(t)
+            except Exception:
+                continue
+            f = self.facts_for(sec)
+            px = self.prices(f"{t.upper()}.US").select(["px_date", "close", "adj_close"]).drop_nulls()
+            if f.is_empty() or px.height < 500:
+                continue
+            facts[t.upper()], sic[t.upper()], prices[t.upper()], names[t.upper()] = f, sec.get("sic"), px, sec["name"]
+        spy = self.prices("SPY.US").select(["px_date", "close", "adj_close"]).drop_nulls()
+        fx = self.wh.query("SELECT obs_date, value FROM macro_obs WHERE series_id = 'DEXUSEU' AND value IS NOT NULL ORDER BY obs_date")
+        rf = self.wh.query("SELECT obs_date, value FROM macro_obs WHERE series_id = 'DGS10' AND value IS NOT NULL ORDER BY obs_date")
+        return Data(facts=facts, sic=sic, prices=prices, spy=spy, fx=fx, rf=rf, names=names)
 
     def ingest_fluere(self, path) -> int:
         from rtr.data.providers.fluere_capture import ingest, load_capture_file

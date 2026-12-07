@@ -29,8 +29,11 @@ def estimate_beta(stock: pl.DataFrame, market: pl.DataFrame, min_weeks: int = 52
     """Weekly OLS beta over the last 2 years with Blume adjustment (0.67*raw + 0.33)."""
     if stock.is_empty() or market.is_empty():
         return {"beta": None, "reason": "no price data"}
-    j = (stock.select(["px_date", pl.col("close").alias("s")])
-         .join(market.select(["px_date", pl.col("close").alias("m")]), on="px_date").sort("px_date"))
+    # total-return prices: raw closes jump at stock splits and would wreck the regression
+    sc = "adj_close" if "adj_close" in stock.columns and stock["adj_close"].null_count() == 0 else "close"
+    mc = "adj_close" if "adj_close" in market.columns and market["adj_close"].null_count() == 0 else "close"
+    j = (stock.select(["px_date", pl.col(sc).alias("s")])
+         .join(market.select(["px_date", pl.col(mc).alias("m")]), on="px_date").sort("px_date"))
     j = j.with_columns(pl.col("px_date").dt.truncate("1w").alias("wk")).group_by("wk").last().sort("wk").tail(105)
     s, m = np.array(j["s"]), np.array(j["m"])
     if len(s) < min_weeks + 1:
